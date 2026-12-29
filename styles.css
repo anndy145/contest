@@ -1,0 +1,1167 @@
+/* 莓煩惱 BerryGuard — 溫暖卡通桌遊風格（Mobile-First RWD + 淺／深色主題） */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+
+:root {
+  /* 規格 14：精確顏色變數（淺色） */
+  --paper: #a9c4e2;
+  --paper-grain: #9cb9da;
+  --card: #fcf5e3;
+  --field: #eddfbd;
+  --soft: #f5ebd1;
+  --tint: #f7e2b4;
+  --ink: #1b2854;
+  --muted: #3f4d7c;
+  --line: #1b2854;
+  --link: #1f3f93;
+  --deep: #d8402f;
+  --on: #ffffff;
+  --good: #1d6b3a;
+  --goodbg: #d8ecc3;
+  --bad: #8f1f16;
+  --badbg: #fbd3c4;
+
+  /* 固定點綴色 */
+  --gold: #f7cf5f;
+  --tomato: #ef5f50;
+  --crimson: #c93426;
+
+  /* 五科圖表用色 */
+  --c-red: #e8604c;
+  --c-yellow: #e0a100;
+  --c-blue: #3b86e0;
+  --c-brown: #9a5a24;
+  --c-green: #2fa56a;
+
+  /* 果園／溫室小場景（淺色） */
+  --stage-wall: #cfeedd;
+  --stage-floor: #c99d6e;
+  --board-bg: #2f6b52;
+  --board-frame: #a8683c;
+  --board-text: #fffdf6;
+
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+
+:root[data-theme="dark"] {
+  --paper: #1a2547;
+  --paper-grain: #223058;
+  --card: #2f4075;
+  --field: #40538f;
+  --soft: #26356a;
+  --tint: #3a4c86;
+  --ink: #fbf4e0;
+  --muted: #bccaf0;
+  --line: #0a0f26;
+  --link: #f7cf5f;
+  --deep: #f7cf5f;
+  --on: #1b2854;
+  --good: #8cecb2;
+  --goodbg: #1f5049;
+  --bad: #ffb0a2;
+  --badbg: #5a2a48;
+
+  --c-brown: #bd7a3e;
+  --stage-wall: #223656;
+  --stage-floor: #5a4636;
+  --board-bg: #1d4235;
+  --board-frame: #7a4b2a;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  min-height: 100%;
+  overflow-x: hidden;
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  font-weight: 400;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink);
+  /* 藍色木桌紋理：平塗底色＋細木紋線 */
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 26px,
+    var(--paper-grain) 26px,
+    var(--paper-grain) 28px
+  );
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.title-font {
+  font-family: "Noto Sans TC", "PingFang TC", sans-serif;
+  font-weight: 900;
+}
+
+/* 描邊字（淺色紅按鈕／深色大標） */
+.stroke-text {
+  color: #ffffff;
+  letter-spacing: 0.03em;
+  text-shadow:
+    -2px -2px 0 #1b2854,
+     2px -2px 0 #1b2854,
+    -2px  2px 0 #1b2854,
+     2px  2px 0 #1b2854,
+     0px  2px 0 #1b2854;
+}
+
+:root[data-theme="dark"] .btn-primary .stroke-text,
+:root[data-theme="dark"] .btn-primary {
+  text-shadow: none;
+}
+
+/* ===== 核心外框厚度：上左右 2px，下緣 6px 實心深藍，無模糊陰影 ===== */
+.board-box {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--line);
+}
+
+/* ===== 版面（Mobile-First 單欄 → Desktop 並排） ===== */
+.app-container {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 14px 14px calc(92px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mini-ic {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* 頂部操作列（卡片包起來，不讓文字直接浮在木桌上；桌機版承接上方 Chrome 分頁） */
+.top-shell {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Chrome 風格上方分頁列（桌機顯示，統一等寬、非按鈕形狀） */
+.chrome-tab-bar {
+  display: none;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 0 14px;
+  position: relative;
+  z-index: 2;
+}
+
+.chrome-tab {
+  flex: 1;
+  max-width: 196px;
+  height: 44px;
+  border: 2px solid var(--line);
+  border-bottom: none;
+  border-radius: 12px 12px 0 0;
+  background: var(--field);
+  color: var(--muted);
+  font-family: "Noto Sans TC", "PingFang TC", sans-serif;
+  font-weight: 900;
+  font-size: 14.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  position: relative;
+  padding: 0 10px;
+  transition: background 0.14s ease, height 0.12s ease;
+  white-space: nowrap;
+}
+
+.tab-phase-tag {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--gold);
+  color: #1b2854;
+}
+
+.tab-phase-tag.after {
+  background: var(--tint);
+  color: var(--ink);
+}
+
+.tab-divider {
+  width: 2px;
+  height: 24px;
+  background: var(--line);
+  opacity: 0.35;
+  margin: 0 4px 8px;
+  flex-shrink: 0;
+}
+
+.phase-switch {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.reminder-item {
+  background: var(--soft);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.reminder-item:last-child {
+  margin-bottom: 0;
+}
+
+.reminder-item.is-hot {
+  background: var(--tint);
+}
+
+.reminder-item.is-alert {
+  background: var(--badbg);
+}
+
+.grid-6-metrics {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.chrome-tab:hover:not(.active-tab) {
+  background: var(--tint);
+  color: var(--ink);
+}
+
+.chrome-tab.active-tab {
+  height: 48px;
+  background: var(--card);
+  color: var(--ink);
+  z-index: 4;
+  margin-bottom: -2px;
+  padding-bottom: 2px;
+}
+
+/* Chrome 分頁底部內凹角點綴（深藍外框與奶油頁卡自然銜接） */
+.chrome-tab.active-tab::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 4px;
+  background: var(--card);
+}
+
+.chrome-tab:focus-visible {
+  outline: 3px solid var(--deep);
+  outline-offset: -3px;
+}
+
+.top-bar {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--line);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  position: relative;
+  z-index: 3;
+}
+
+.brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--tomato);
+  box-shadow: 0 0 0 2px var(--line), 0 3px 0 2px var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.brand-name {
+  font-family: "Noto Sans TC", sans-serif;
+  font-weight: 900;
+  font-size: 20px;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.brand-sub {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ===== 按鈕規範（能按的才有外框和厚度；按下下沉 4-5px） ===== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: none;
+  border-radius: var(--radius);
+  font-family: "Noto Sans TC", "PingFang TC", sans-serif;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.12s ease, box-shadow 0.1s ease;
+  user-select: none;
+  text-decoration: none;
+  padding: 0 16px;
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--deep);
+  outline-offset: 3px;
+}
+
+.btn:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 2px var(--line), 0 0 0 2px var(--line);
+}
+
+/* 主要按鈕：至少 50px 高，一個畫面只放一個！ */
+.btn-primary {
+  min-height: 50px;
+  font-size: 18px;
+  background: var(--deep);
+  color: var(--on);
+  box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--line);
+}
+
+:root:not([data-theme="dark"]) .btn-primary {
+  letter-spacing: 0.03em;
+  text-shadow:
+    -1.5px -1.5px 0 #1b2854,
+     1.5px -1.5px 0 #1b2854,
+    -1.5px  1.5px 0 #1b2854,
+     1.5px  1.5px 0 #1b2854,
+     0px    2px   0 #1b2854;
+}
+
+/* 次要按鈕：至少 44px 高，米色底深藍字 */
+.btn-secondary {
+  min-height: 44px;
+  font-size: 15px;
+  background: var(--field);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--line);
+}
+
+.btn-secondary.active-tab {
+  background: var(--gold);
+  color: #1b2854;
+}
+
+/* 句子旁小按鈕：至少 40px 高 */
+.btn-mini {
+  min-height: 40px;
+  font-size: 14px;
+  padding: 0 12px;
+  background: var(--field);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--line), 0 3px 0 2px var(--line);
+}
+
+.btn:disabled {
+  background: var(--field);
+  color: var(--muted);
+  text-shadow: none !important;
+  cursor: not-allowed;
+  opacity: 0.78;
+}
+
+/* 待辦紅底白驚嘆號 */
+.btn-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.alert-pip {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--crimson);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 2px var(--line);
+}
+
+/* ===== 每頁頂部「果園／溫室小場景」（規格 9.1） ===== */
+.stage-card {
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--line);
+  overflow: hidden;
+  background: var(--stage-wall);
+  position: relative;
+}
+
+/* 上緣三角旗吊飾 */
+.stage-bunting {
+  height: 22px;
+  background: var(--stage-wall);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-around;
+  padding: 0 8px;
+  border-bottom: 2px solid var(--line);
+  overflow: hidden;
+}
+
+.flag {
+  width: 0;
+  height: 0;
+  border-left: 11px solid transparent;
+  border-right: 11px solid transparent;
+  border-top: 15px solid var(--tomato);
+}
+.flag:nth-child(2n) { border-top-color: var(--gold); }
+.flag:nth-child(3n) { border-top-color: var(--c-green); }
+
+.stage-body {
+  padding: 14px 14px 16px;
+  background: linear-gradient(
+    to bottom,
+    var(--stage-wall) 0%,
+    var(--stage-wall) 76%,
+    var(--stage-floor) 76%,
+    var(--stage-floor) 100%
+  );
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 中間板子（黑板／白板） */
+.stage-board {
+  background: var(--board-bg);
+  color: var(--board-text);
+  border-radius: 8px;
+  box-shadow: 0 0 0 4px var(--board-frame), 0 0 0 6px var(--line);
+  padding: 12px 16px;
+  margin: 2px 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.board-title {
+  font-family: "Noto Sans TC", sans-serif;
+  font-weight: 900;
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.board-rules {
+  font-size: 14px;
+  opacity: 0.94;
+  margin-top: 3px;
+}
+
+/* 左下夥伴＋對話框 */
+.buddy-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.buddy-avatar {
+  width: 78px;
+  height: 82px;
+  flex-shrink: 0;
+  animation: buddyBob 3.2s ease-in-out infinite;
+}
+
+@keyframes buddyBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.speech-bubble {
+  flex: 1;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--line);
+  padding: 12px 14px;
+  position: relative;
+}
+
+.speech-bubble::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  bottom: 18px;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 10px solid var(--line);
+}
+
+.speech-bubble::after {
+  content: "";
+  position: absolute;
+  left: -7px;
+  bottom: 20px;
+  width: 0;
+  height: 0;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-right: 8px solid var(--card);
+}
+
+.speech-name {
+  font-family: "Noto Sans TC", sans-serif;
+  font-weight: 900;
+  font-size: 14px;
+  color: var(--deep);
+  margin-bottom: 2px;
+}
+
+.speech-text {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.speech-cta {
+  margin-top: 10px;
+}
+
+/* ===== 重大提示（規格 6.5：淺黃底＋上下深藍黃斜紋＋左邊黃底驚嘆號） ===== */
+.critical-banner {
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--line);
+  background: #fff7d6;
+  color: #1b2854;
+  overflow: hidden;
+}
+
+:root[data-theme="dark"] .critical-banner {
+  background: #473d20;
+  color: #fbf4e0;
+}
+
+.hazard-stripe {
+  height: 8px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #1b2854 0px,
+    #1b2854 10px,
+    #f7cf5f 10px,
+    #f7cf5f 20px
+  );
+}
+
+.critical-inner {
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.critical-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: var(--gold);
+  color: #1b2854;
+  box-shadow: 0 0 0 2px var(--line);
+  font-family: "Noto Sans TC", sans-serif;
+  font-weight: 900;
+  font-size: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.critical-title {
+  font-family: "Noto Sans TC", sans-serif;
+  font-weight: 900;
+  font-size: 16px;
+}
+
+.critical-desc {
+  font-size: 14px;
+  margin-top: 2px;
+}
+
+/* ===== 卡片與內層小區塊（框只有一層！內部小塊用底色區分、圓角 6px、不套框） ===== */
+.card, .kpi-card, .stage-card, .speech-bubble, .critical-inner > div, .stage-board > div {
+  min-width: 0;
+}
+
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--line);
+  padding: 16px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.card-title {
+  font-family: "Noto Sans TC", sans-serif;
+  font-weight: 900;
+  font-size: 19px;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.soft-block {
+  background: var(--soft);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+}
+
+/* ===== 柵格（Mobile 1 欄 → Desktop 多欄） ===== */
+.grid-kpi {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.grid-6-inputs {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.tab-panel {
+  display: none;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tab-panel.active {
+  display: flex;
+}
+
+/* ===== 大數字板子（KPI） ===== */
+.kpi-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--line);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.kpi-num {
+  font-family: "Noto Sans TC", sans-serif;
+  font-weight: 900;
+  font-size: 34px;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.kpi-note {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+/* ===== 標籤（顏色一定搭配文字或記號） ===== */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.pill-good { background: var(--goodbg); color: var(--good); }
+.pill-bad { background: var(--badbg); color: var(--bad); }
+.pill-gold { background: var(--gold); color: #1b2854; }
+.pill-soft { background: var(--soft); color: var(--ink); }
+
+/* ===== 唯讀 7 日天氣＆連假卡片條（固定不可拉動！） ===== */
+.weather-strip {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.w-tile {
+  background: var(--soft);
+  border-radius: var(--radius-sm);
+  padding: 10px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.w-tile.is-rain {
+  background: var(--badbg);
+}
+
+.w-tile.is-holiday {
+  background: var(--tint);
+}
+
+.w-date {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.w-hol {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--gold);
+  color: #1b2854;
+}
+
+.w-icon {
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.w-meta {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.w-verdict {
+  font-size: 12px;
+  font-weight: 900;
+}
+
+/* ===== 6 欄輸入框（大字、好按、米色底） ===== */
+.input-tile {
+  background: var(--soft);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.input-tile label {
+  font-family: "Noto Sans TC", sans-serif;
+  font-weight: 900;
+  font-size: 15px;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.unit-tag {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.field-input, .field-select, .field-textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 2px solid var(--line);
+  background: var(--field);
+  color: var(--ink);
+  font-family: "Noto Sans TC", "PingFang TC", sans-serif;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.field-textarea {
+  min-height: 76px;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.field-input:focus, .field-select:focus, .field-textarea:focus {
+  outline: 3px solid var(--deep);
+  outline-offset: 2px;
+  background: var(--card);
+}
+
+/* ===== 表格（無細灰線，改用底色區分） ===== */
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 6px;
+  font-size: 14px;
+}
+
+th {
+  text-align: left;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+td {
+  background: var(--soft);
+  padding: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+tr td:first-child { border-radius: 6px 0 0 6px; }
+tr td:last-child { border-radius: 0 6px 6px 0; }
+tr.row-bad td { background: var(--badbg); }
+tr.row-good td { background: var(--goodbg); }
+
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ===== 圖表容器 ===== */
+.chart-wrap {
+  width: 100%;
+  height: 250px;
+  position: relative;
+}
+
+.chart-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.lg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lg-box {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  border: 2px solid var(--line);
+}
+
+/* ===== AI 隱私去識別化檢視 ===== */
+.privacy-box {
+  background: var(--soft);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tok-mask {
+  background: #4c9df0;
+  color: #ffffff;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 900;
+  font-size: 13px;
+}
+
+.tok-leak {
+  background: var(--badbg);
+  color: var(--bad);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 900;
+  box-shadow: inset 0 -2px 0 var(--bad);
+}
+
+.tok-restored {
+  background: var(--goodbg);
+  color: var(--good);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 900;
+}
+
+.option-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.opt-card {
+  background: var(--soft);
+  border-radius: var(--radius-sm);
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.opt-card.rec {
+  background: var(--goodbg);
+}
+
+.blind-row {
+  background: var(--soft);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.blind-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.choice-btn {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: none;
+  background: var(--field);
+  color: var(--ink);
+  font-weight: 900;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--line), 0 3px 0 2px var(--line);
+}
+
+.choice-btn.is-todo { background: var(--tomato); color: #fff; }
+.choice-btn.is-accept { background: var(--gold); color: #1b2854; }
+.choice-btn.is-na { background: var(--muted); color: #fff; }
+
+/* ===== 手機底部固定導覽（規格 11：避開 iPhone 底部橫條） ===== */
+.mobile-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  background: var(--card);
+  border-top: 3px solid var(--line);
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.m-nav-btn {
+  min-height: 48px;
+  border: none;
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--ink);
+  font-family: "Noto Sans TC", sans-serif;
+  font-weight: 900;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--line), 0 3px 0 2px var(--line);
+  position: relative;
+}
+
+.m-nav-btn.active {
+  background: var(--gold);
+  color: #1b2854;
+}
+
+.m-nav-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 2px var(--line);
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(16px);
+  background: var(--ink);
+  color: var(--card);
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-weight: 900;
+  font-size: 14px;
+  box-shadow: 0 0 0 2px var(--line);
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.2s ease;
+  z-index: 120;
+  white-space: nowrap;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 手機版「更多」抽屜選單（收納前三項以外之分頁與工具） */
+.more-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 15, 38, 0.45);
+  z-index: 48;
+  display: none;
+}
+
+.more-backdrop.open {
+  display: block;
+}
+
+.more-sheet {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  z-index: 49;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--line);
+  padding: 14px;
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.more-sheet.open {
+  display: flex;
+}
+
+.more-sheet-title {
+  font-family: "Noto Sans TC", sans-serif;
+  font-weight: 900;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+/* ===== RWD 斷點（平板與電腦並排） ===== */
+@media (min-width: 640px) {
+  .grid-kpi { grid-template-columns: repeat(3, 1fr); }
+  .grid-6-inputs { grid-template-columns: repeat(2, 1fr); }
+  .grid-6-metrics { grid-template-columns: repeat(2, 1fr); }
+  .weather-strip { grid-template-columns: repeat(4, 1fr); }
+}
+
+@media (min-width: 900px) {
+  .app-container {
+    padding: 18px 24px 36px;
+  }
+  .chrome-tab-bar { display: flex; }
+  .mobile-nav, .more-sheet, .more-backdrop { display: none !important; }
+  .toast { bottom: 24px; }
+  .grid-2 { grid-template-columns: repeat(2, 1fr); }
+  .grid-6-inputs { grid-template-columns: repeat(3, 1fr); }
+  .grid-6-metrics { grid-template-columns: repeat(3, 1fr); }
+  .weather-strip { grid-template-columns: repeat(7, 1fr); }
+  .option-grid { grid-template-columns: repeat(3, 1fr); }
+  .blind-row { flex-direction: row; align-items: center; justify-content: space-between; }
+}
+
+/* 減少動態效果（規格 10 & 13） */
+@media (prefers-reduced-motion: reduce) {
+  .buddy-avatar { animation: none; }
+  .btn, .toast { transition: none; }
+}
+
+/* 列印模式（規格 11：去掉背景、外框、場景，只留白底黑字） */
+@media print {
+  html, body { background: #fff !important; color: #000 !important; }
+  .stage-card, .mobile-nav, .desktop-nav, .top-actions, .btn { display: none !important; }
+  .card, .kpi-card, .top-bar { box-shadow: none !important; border: 1px solid #000; background: #fff !important; }
+}
