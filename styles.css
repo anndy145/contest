@@ -243,6 +243,119 @@ html, body {
   gap: 12px;
 }
 
+/* 可增減欄位小工具 */
+.field-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.del-field-btn {
+  min-width: 30px;
+  height: 30px;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  background: var(--badbg);
+  color: var(--bad);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.add-field-bar {
+  margin-top: 12px;
+  background: var(--soft);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+/* 週報：全園區供需關係區塊（供給 × 客流 × 腐損） */
+.sd-flow-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.sd-box {
+  background: var(--soft);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sd-box.sd-good { background: var(--goodbg); }
+.sd-box.sd-bad { background: var(--badbg); }
+.sd-box.sd-warn { background: var(--tint); }
+
+.sd-label {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--muted);
+}
+
+.sd-val {
+  font-family: "Noto Sans TC", sans-serif;
+  font-weight: 900;
+  font-size: 24px;
+  color: var(--ink);
+}
+
+.sd-sub {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* AI 建議：可收合隱私條 ＋ 優缺點／風險／問題清單 */
+.privacy-collapsed-bar {
+  background: var(--goodbg);
+  color: var(--good);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-weight: 900;
+  font-size: 14px;
+}
+
+.adv-section {
+  background: var(--card);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 13.5px;
+}
+
+.adv-section-title {
+  font-family: "Noto Sans TC", sans-serif;
+  font-weight: 900;
+  font-size: 13px;
+  margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.adv-list {
+  padding-left: 18px;
+  margin: 0;
+}
+
+.adv-list li {
+  margin-bottom: 2px;
+}
+
 .chrome-tab:hover:not(.active-tab) {
   background: var(--tint);
   color: var(--ink);
@@ -1058,6 +1171,8 @@ tr.row-good td { background: var(--goodbg); }
   .grid-kpi { grid-template-columns: repeat(3, 1fr); }
   .grid-6-inputs { grid-template-columns: repeat(2, 1fr); }
   .grid-6-metrics { grid-template-columns: repeat(2, 1fr); }
+  .sd-flow-grid { grid-template-columns: repeat(3, 1fr); }
+  .add-field-bar { grid-template-columns: 2fr 1fr 1fr auto; align-items: end; }
   .weather-strip { grid-template-columns: repeat(4, 1fr); }
 }
 

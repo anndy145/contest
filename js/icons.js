@@ -46,7 +46,11 @@ window.BerryIcons = (function () {
     calendar: `<rect x="3" y="5" width="18" height="16" rx="2" fill="#fcf5e3" ${S}/><rect x="3" y="5" width="18" height="5" rx="1" fill="#ef5f50" ${S}/><line x1="8" y1="3" x2="8" y2="7" ${S}/><line x1="16" y1="3" x2="16" y2="7" ${S}/><rect x="7" y="13" width="3.5" height="3.5" fill="#f7cf5f" ${S}/><rect x="13.5" y="13" width="3.5" height="3.5" fill="#5fcf95" ${S}/>`,
     priceTag: `<path d="M3 12 V5 A2 2 0 0 1 5 3 H12 L21 12 L12 21 Z" fill="#f7cf5f" ${S}/><circle cx="8" cy="8" r="1.5" fill="#1b2854"/>`,
     cup: `<path d="M6 8 H18 L16.2 20 A1.5 1.5 0 0 1 14.7 21 H9.3 A1.5 1.5 0 0 1 7.8 20 Z" fill="#ffb9ae" ${S}/><path d="M5 8 H19" fill="none" ${S}/><path d="M12 8 L14 3 L17 3" fill="none" ${S}/>`,
-    report: `<rect x="4" y="3" width="16" height="18" rx="2" fill="#fcf5e3" ${S}/><rect x="7" y="12" width="2.8" height="6" fill="#3b86e0" ${S}/><rect x="10.8" y="9" width="2.8" height="9" fill="#2fa56a" ${S}/><rect x="14.6" y="6.5" width="2.8" height="11.5" fill="#e8604c" ${S}/>`
+    report: `<rect x="4" y="3" width="16" height="18" rx="2" fill="#fcf5e3" ${S}/><rect x="7" y="12" width="2.8" height="6" fill="#3b86e0" ${S}/><rect x="10.8" y="9" width="2.8" height="9" fill="#2fa56a" ${S}/><rect x="14.6" y="6.5" width="2.8" height="11.5" fill="#e8604c" ${S}/>`,
+    plus: `<line x1="12" y1="5" x2="12" y2="19" ${S}/><line x1="5" y1="12" x2="19" y2="12" ${S}/>`,
+    trash: `<path d="M4 7 H20 M9 7 V4 H15 V7 M7 7 L8 20 H16 L17 7" fill="#fbd3c4" ${S}/><line x1="10.5" y1="11" x2="10.5" y2="16.5" ${S}/><line x1="13.5" y1="11" x2="13.5" y2="16.5" ${S}/>`,
+    chevronDown: `<path d="M6 9 L12 15 L18 9" fill="none" ${S}/>`,
+    chevronUp: `<path d="M6 15 L12 9 L18 15" fill="none" ${S}/>`
   };
 
   function get(name, size = 18, cls = "") {
