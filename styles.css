@@ -606,7 +606,7 @@ html, body {
 /* 分頁二：今日回報步進器 */
 .report-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -615,11 +615,13 @@ html, body {
   border-radius: var(--radius-sm);
   padding: 10px 12px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   font-weight: 900;
   font-size: 15px;
+  min-width: 0;
 }
 
 .report-inp {
@@ -845,8 +847,7 @@ tr td:last-child { border-radius: 0 6px 6px 0; }
 /* RWD 斷點 */
 @media (min-width: 640px) {
   .segment-grid { grid-template-columns: repeat(2, 1fr); }
-  .report-grid { grid-template-columns: repeat(3, 1fr); }
-  .role-grid { grid-template-columns: repeat(3, 1fr); }
+  .role-grid { grid-template-columns: repeat(2, 1fr); }
   .param-grid { grid-template-columns: repeat(3, 1fr); }
 }
 

@@ -422,14 +422,14 @@ window.BerryCharts = (function () {
     });
   }
 
-  // ===== 8. 分頁三：去化甜甜圈圖（現場採果 / 冷凍加工 / 團購 / 丟棄） =====
+  // ===== 8. 分頁三：去化甜甜圈圖（現場採果 / 冷凍加工 / 先採販售 / 丟棄） =====
   function renderDispositionDonut(container, disp) {
     if (!container) return;
     const t = getTheme();
     const items = [
       { label: "現場採果", val: disp.walkin,   color: t.green },
       { label: "冷凍加工", val: disp.frozen,   color: t.blue },
-      { label: "團購販售", val: disp.groupBuy, color: t.yellow },
+      { label: "先採販售", val: disp.groupBuy, color: t.yellow },
       { label: "預估丟棄", val: disp.waste,    color: t.red }
     ];
     const total = items.reduce((s, x) => s + x.val, 0);
@@ -515,7 +515,10 @@ window.BerryCharts = (function () {
       ctx.fillText(`${r.actualPick}`, cx + barW / 2 + 2, pad.top + plotH - h2 - 3);
 
       ctx.textBaseline = "top";
-      ctx.fillText(r.date, cx, pad.top + plotH + 8);
+      const dateLabel = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date)
+        ? `${r.date.slice(5, 7)}/${r.date.slice(8, 10)}`
+        : r.date;
+      ctx.fillText(dateLabel, cx, pad.top + plotH + 8);
     });
   }
 

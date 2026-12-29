@@ -87,7 +87,7 @@ window.BerryEngine = (function () {
     return out;
   }
 
-  // 彙整熟果去化分布（現場採果、冷凍加工、團購、丟棄）
+  // 彙整熟果去化分布（現場採果、冷凍加工、先採販售、丟棄）
   function computeDisposition(decisionRes, todayLog) {
     const walkin = round1(Math.max(0, decisionRes.stay - decisionRes.wasteIfPick));
     const frozen = round1(decisionRes.toFreeze + (todayLog ? Number(todayLog.freezeJin) || 0 : 0));
@@ -245,6 +245,7 @@ window.BerryEngine = (function () {
           dailyRainMm,
           dailyRainProb,
           dates,
+          isoDates: times.slice(0, n),
           dows
         }
       };

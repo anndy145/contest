@@ -88,7 +88,108 @@
     showToast._t = setTimeout(() => el.classList.remove("show"), 2300);
   }
 
-  function saveState() {
+  const DOWS_ZH = ["日", "一", "二", "三", "四", "五", "六"];
+  let dbSynced = false;
+  let syncTimer = null;
+  let hasLocalMutation = false;
+  let lastDbUpdatedAt = null;
+
+  function toIsoDate(raw, weatherData) {
+    if (typeof raw === "string") {
+      const text = raw.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+      const m = text.match(/^(\d{1,2})[/-](\d{1,2})/);
+      if (m) {
+        const mm = parseInt(m[1], 10);
+        const dd = parseInt(m[2], 10);
+        const now = new Date();
+        let yr = now.getFullYear();
+        let refMonth = now.getMonth() + 1;
+        if (weatherData && Array.isArray(weatherData.isoDates) && /^\d{4}-\d{2}-\d{2}$/.test(weatherData.isoDates[0])) {
+          yr = parseInt(weatherData.isoDates[0].slice(0, 4), 10);
+          refMonth = parseInt(weatherData.isoDates[0].slice(5, 7), 10);
+        }
+        if (refMonth === 12 && mm === 1) yr += 1;
+        return `${yr}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+      }
+    }
+    if (weatherData && Array.isArray(weatherData.isoDates) && /^\d{4}-\d{2}-\d{2}$/.test(weatherData.isoDates[0])) {
+      return weatherData.isoDates[0];
+    }
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  }
+
+  function getTodayIsoDate() {
+    if (state.weatherData && Array.isArray(state.weatherData.isoDates) && /^\d{4}-\d{2}-\d{2}$/.test(state.weatherData.isoDates[0])) {
+      return state.weatherData.isoDates[0];
+    }
+    if (state.weatherData && Array.isArray(state.weatherData.dates) && state.weatherData.dates[0]) {
+      return toIsoDate(state.weatherData.dates[0], state.weatherData);
+    }
+    return toIsoDate(null, state.weatherData);
+  }
+
+  function formatDecisionDate(raw) {
+    if (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) {
+      const [y, m, d] = raw.trim().split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      if (!isNaN(dt.getTime())) {
+        return `${String(m).padStart(2, "0")}/${String(d).padStart(2, "0")}（${DOWS_ZH[dt.getDay()]}）`;
+      }
+    }
+    return String(raw || "");
+  }
+
+  function normalizeActualLogs(list) {
+    const byDate = new Map();
+    list.forEach(item => {
+      if (!item || typeof item !== "object") return;
+      const iso = toIsoDate(item.date, state.weatherData);
+      byDate.set(iso, Object.assign({}, item, { date: iso }));
+    });
+    return Array.from(byDate.values());
+  }
+
+  function normalizeDecisionLogs(list) {
+    return list
+      .filter(item => item && typeof item === "object")
+      .map(item => Object.assign({}, item, { date: toIsoDate(item.date, state.weatherData) }));
+  }
+
+  function canUseBackend() {
+    return window.location.protocol === "http:" || window.location.protocol === "https:";
+  }
+
+  function updateStorageStatusUI() {
+    const modalCard = document.querySelector("#settings-modal .card");
+    if (!modalCard) return;
+    let el = document.getElementById("db-storage-status");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "db-storage-status";
+      el.className = "card-note";
+      el.style.marginTop = "8px";
+      modalCard.appendChild(el);
+    }
+    el.textContent = dbSynced ? "已存入資料庫" : "僅存在此瀏覽器";
+  }
+
+  function buildBackendPayload() {
+    return {
+      lastUpdated: lastDbUpdatedAt,
+      theme: state.theme,
+      segments: state.segments,
+      freezerStock: state.freezerStock,
+      sellable: state.sellable,
+      actualLogs: state.actualLogs,
+      decisionLogs: state.decisionLogs,
+      paramOverrides: state.paramOverrides,
+      weatherCfg: state.weatherCfg
+    };
+  }
+
+  function saveLocalOnly() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         theme: state.theme,
@@ -104,21 +205,124 @@
     } catch (_) {}
   }
 
+  async function pushStateToBackend() {
+    if (!canUseBackend()) {
+      dbSynced = false;
+      updateStorageStatusUI();
+      return false;
+    }
+    try {
+      const resp = await fetch("/api/state", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildBackendPayload())
+      });
+      if (resp.status === 409) {
+        dbSynced = false;
+        updateStorageStatusUI();
+        showToast("資料已在其他視窗更新，請重新整理");
+        return false;
+      }
+      if (resp.ok) {
+        try {
+          const resData = await resp.json();
+          if (resData && resData.lastUpdated) lastDbUpdatedAt = resData.lastUpdated;
+        } catch (_) {}
+        dbSynced = true;
+        updateStorageStatusUI();
+        return true;
+      }
+      dbSynced = false;
+      updateStorageStatusUI();
+      return false;
+    } catch (_) {
+      dbSynced = false;
+      updateStorageStatusUI();
+      return false;
+    }
+  }
+
+  function saveState() {
+    hasLocalMutation = true;
+    saveLocalOnly();
+    if (!canUseBackend()) {
+      dbSynced = false;
+      updateStorageStatusUI();
+      return;
+    }
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      pushStateToBackend();
+    }, 500);
+  }
+
+  function applyStateFields(p, includeAiConfig) {
+    if (!p || typeof p !== "object") return;
+    if (p.theme === "light" || p.theme === "dark") state.theme = p.theme;
+    if (Array.isArray(p.segments) && p.segments.length === 6) state.segments = p.segments;
+    if (typeof p.freezerStock === "number") state.freezerStock = p.freezerStock;
+    if (typeof p.sellable === "number") state.sellable = p.sellable;
+    if (Array.isArray(p.actualLogs)) state.actualLogs = normalizeActualLogs(p.actualLogs);
+    if (Array.isArray(p.decisionLogs)) state.decisionLogs = normalizeDecisionLogs(p.decisionLogs);
+    if (p.paramOverrides && typeof p.paramOverrides === "object") state.paramOverrides = p.paramOverrides;
+    if (p.weatherCfg && typeof p.weatherCfg === "object") state.weatherCfg = Object.assign({}, state.weatherCfg, p.weatherCfg);
+    if (includeAiConfig && p.aiConfig && typeof p.aiConfig === "object") {
+      state.aiConfig = Object.assign({}, state.aiConfig, p.aiConfig);
+    }
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       const p = JSON.parse(raw);
-      if (p.theme) state.theme = p.theme;
-      if (Array.isArray(p.segments) && p.segments.length === 6) state.segments = p.segments;
-      if (typeof p.freezerStock === "number") state.freezerStock = p.freezerStock;
-      if (typeof p.sellable === "number") state.sellable = p.sellable;
-      if (Array.isArray(p.actualLogs)) state.actualLogs = p.actualLogs;
-      if (Array.isArray(p.decisionLogs)) state.decisionLogs = p.decisionLogs;
-      if (p.paramOverrides) state.paramOverrides = p.paramOverrides;
-      if (p.weatherCfg) state.weatherCfg = Object.assign({}, state.weatherCfg, p.weatherCfg);
-      if (p.aiConfig) state.aiConfig = Object.assign({}, state.aiConfig, p.aiConfig);
+      applyStateFields(p, true);
     } catch (_) {}
+  }
+
+  async function loadStateFromBackend(scParam, themeParam) {
+    if (!canUseBackend()) {
+      dbSynced = false;
+      updateStorageStatusUI();
+      return;
+    }
+    try {
+      const resp = await fetch("/api/state", { cache: "no-store" });
+      if (!resp.ok) {
+        dbSynced = false;
+        updateStorageStatusUI();
+        return;
+      }
+      const data = await resp.json();
+      if (!data || typeof data !== "object") {
+        dbSynced = false;
+        updateStorageStatusUI();
+        return;
+      }
+      lastDbUpdatedAt = data.lastUpdated || null;
+      if (data.hasData) {
+        if (!hasLocalMutation) {
+          if (scParam && window.BerryData.DEMO_SCENARIOS[scParam]) {
+            if (Array.isArray(data.actualLogs)) state.actualLogs = normalizeActualLogs(data.actualLogs);
+            if (Array.isArray(data.decisionLogs)) state.decisionLogs = normalizeDecisionLogs(data.decisionLogs);
+            if (data.theme === "light" || data.theme === "dark") state.theme = data.theme;
+          } else {
+            applyStateFields(data, false);
+          }
+          if (themeParam === "dark" || themeParam === "light") state.theme = themeParam;
+          saveLocalOnly();
+          applyTheme();
+          renderAll();
+        }
+        dbSynced = true;
+        updateStorageStatusUI();
+      } else {
+        await pushStateToBackend();
+      }
+    } catch (_) {
+      dbSynced = false;
+      updateStorageStatusUI();
+    }
   }
 
   function applyTheme() {
@@ -441,7 +645,7 @@
         <tbody>
           ${state.decisionLogs.slice(0, 8).map(l => `
             <tr>
-              <td class="tabular">${esc(l.date)}</td>
+              <td class="tabular">${esc(formatDecisionDate(l.date))}</td>
               <td><span class="pill ${l.action === "照建議執行" || l.action === "接受建議" ? "pill-good" : "pill-gold"}">${esc(l.action)}</span></td>
               <td class="tabular">${l.pick} 斤</td>
             </tr>
@@ -500,6 +704,8 @@
           <input class="field-input tabular" id="pm-${f.key}" data-pkey="${f.key}" type="number" step="${f.step}" value="${f.val}" style="min-height:38px;" />
         </div>
       `).join("");
+
+    updateStorageStatusUI();
   }
 
   // ==================== 天氣同步（Open-Meteo） ====================
@@ -548,11 +754,33 @@
 
   function recordDecision(actionName) {
     const { displayPick } = computeAll();
-    state.decisionLogs.unshift({
-      date: state.weatherData.todayLabel || "今日",
-      action: actionName,
-      pick: displayPick
-    });
+    const isoDate = getTodayIsoDate();
+    const nowIso = new Date().toISOString();
+    if (actionName === "接受建議") {
+      const idx = state.decisionLogs.findIndex(x => x.date === isoDate && x.action === "接受建議");
+      if (idx >= 0) {
+        const updated = Object.assign({}, state.decisionLogs[idx], {
+          pick: displayPick,
+          created_at: nowIso
+        });
+        state.decisionLogs.splice(idx, 1);
+        state.decisionLogs.unshift(updated);
+      } else {
+        state.decisionLogs.unshift({
+          date: isoDate,
+          action: actionName,
+          pick: displayPick,
+          created_at: nowIso
+        });
+      }
+    } else {
+      state.decisionLogs.unshift({
+        date: isoDate,
+        action: actionName,
+        pick: displayPick,
+        created_at: nowIso
+      });
+    }
     saveState();
     renderAll();
     showToast(`已紀錄：${actionName}（${displayPick} 斤）`);
@@ -696,7 +924,7 @@
     // 分頁二：儲存今日回報 / Loyverse CSV
     document.getElementById("btn-save-today-log").addEventListener("click", () => {
       const { result } = computeAll();
-      const dateStr = (state.weatherData.dates && state.weatherData.dates[0]) || "今日";
+      const dateStr = getTodayIsoDate();
       const entry = {
         date: dateStr,
         estPick: result.pick,
@@ -784,4 +1012,6 @@
   } else {
     renderAll();
   }
+  updateStorageStatusUI();
+  loadStateFromBackend(scParam, params.get("theme"));
 })();

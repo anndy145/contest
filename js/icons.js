@@ -34,10 +34,11 @@ window.BerryIcons = (function () {
     fruitGreen: `<path d="M12 6 C7.5 6 5 10 6 15 C7 19.5 9.8 22 12 22 C14.2 22 17 19.5 18 15 C19 10 16.5 6 12 6 Z" fill="#5fcf95" ${S}/><path d="M12 6 L9 3 L12 4.5 L15 3 Z" fill="#1d6b3a" ${S}/>`,
     fruitCracked: `<path d="M12 6 C7.5 6 5 10 6 15 C7 19.5 9.8 22 12 22 C14.2 22 17 19.5 18 15 C19 10 16.5 6 12 6 Z" fill="#e08a4a" ${S}/><path d="M12 8 L10 12.5 L13.5 14 L11 19" fill="none" stroke="#1b2854" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 6 L9 3 L12 4.5 L15 3 Z" fill="#2fa56a" ${S}/>`,
 
-    // AI 三角色圖示（財務／營運／行銷）
+    // AI 四角色圖示（財務／營運／行銷／法務與食安）
     roleFinance: `<circle cx="12" cy="12" r="9" fill="#f7cf5f" ${S}/><path d="M12 7 V17 M9.5 9.5 C9.5 8.2 14.5 8.2 14.5 10.2 C14.5 12 9.5 12 9.5 14 C9.5 15.8 14.5 15.8 14.5 14.5" fill="none" ${S}/>`,
     roleOps: `<path d="M3 8 L12 3 L21 8 V16 L12 21 L3 16 Z" fill="#4c9df0" ${S}/><path d="M3 8 L12 13 L21 8 M12 13 V21" fill="none" ${S}/>`,
-    roleMkt: `<path d="M4 13 V9 L17 5 V17 L4 13 Z" fill="#ff7d6b" ${S}/><path d="M7 14 L9 20 H12 L10.5 15" fill="#f7cf5f" ${S}/>`
+    roleMkt: `<path d="M4 13 V9 L17 5 V17 L4 13 Z" fill="#ff7d6b" ${S}/><path d="M7 14 L9 20 H12 L10.5 15" fill="#f7cf5f" ${S}/>`,
+    roleLegal: `<path d="M12 2.5 L19.5 5.5 V11.5 C19.5 16.5 16.2 19.8 12 21.5 C7.8 19.8 4.5 16.5 4.5 11.5 V5.5 Z" fill="#5fcf95" ${S}/><path d="M8.5 12 H15.5 M12 8.5 V15.5" fill="none" ${S}/>`
   };
 
   function get(name, size = 18, cls = "") {
