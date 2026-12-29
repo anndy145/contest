@@ -1,80 +1,35 @@
-// 莓煩惱 BerryGuard — 主控制器（Overview 三主塊 / 可增減欄位 / 全園區供需 / 可收合智慧隱私檢查 / 多供應商 AI API）
+// 莓煩惱 BerryGuard — 主應用程式控制器（嚴格使用 BerryDecision.decide，不改寫公式）
 (function () {
-  const STORAGE_KEY = "berryguard_v4_state";
-  const MOBILE_PRIMARY_TABS = ["overview", "input6", "weekly"];
+  const STORAGE_KEY = "berryguard_v5_state";
 
-  const ROLE_LABELS = {
-    supply: "額外收成",
-    channel: "熟果去化",
-    process: "加工消耗",
-    waste: "損耗報廢"
-  };
-
-  const PROVIDER_DEFAULTS = {
-    simulation: { label: "內建離線推演", model: "built-in-engine", url: "", needsKey: false, needsUrl: false, needsModel: false },
-    gemini: { label: "Google Gemini API", model: "gemini-2.5-flash", url: "", needsKey: true, needsUrl: false, needsModel: true },
-    openai: { label: "OpenAI API", model: "gpt-4o-mini", url: "", needsKey: true, needsUrl: false, needsModel: true },
-    claude: { label: "Anthropic Claude API", model: "claude-sonnet-4-20250514", url: "", needsKey: true, needsUrl: false, needsModel: true },
-    custom_openai: { label: "OpenAI 相容端點", model: "openai/gpt-4o-mini", url: "https://openrouter.ai/api/v1", needsKey: true, needsUrl: true, needsModel: true },
-    ollama: { label: "本機 Ollama", model: "llama3.1:8b", url: "http://localhost:11434", needsKey: false, needsUrl: true, needsModel: true }
-  };
-
-  // 預設 6 項核心熟果輸入欄位（均可自由增減）
-  const DEFAULT_INPUT_FIELDS = [
-    { id: "harvestJin",     label: "草莓收成數量",   unit: "台斤", role: "supply",  value: 42, step: 1,   core: true },
-    { id: "bookedVisitors", label: "預約遊客量",     unit: "人",   role: "channel", value: 22, step: 1,   core: true },
-    { id: "walkinVisitors", label: "現場遊客量",     unit: "人",   role: "channel", value: 16, step: 1,   core: true },
-    { id: "factoryJin",     label: "給工廠的草莓量", unit: "台斤", role: "channel", value: 10, step: 1,   core: true },
-    { id: "milkshakeCups",  label: "奶昔用量",       unit: "杯",   role: "process", value: 20, step: 1,   core: true },
-    { id: "wasteJin",       label: "損耗",           unit: "台斤", role: "waste",   value: 6,  step: 0.5, core: true }
+  const FRUIT_META = [
+    { key: "ripe",    label: "全熟", icon: "fruitRipe" },
+    { key: "turning", label: "轉色", icon: "fruitTurning" },
+    { key: "white",   label: "白果", icon: "fruitWhite" },
+    { key: "green",   label: "綠果", icon: "fruitGreen" },
+    { key: "cracked", label: "裂果", icon: "fruitCracked" }
   ];
 
-  const STAGE_META = {
-    overview:   { phase: "before", badge: "開店前必看", title: "開店前｜今日結論", rule: "" },
-    input6:     { phase: "after",  badge: "開店後作業", title: "開店後｜填入資訊（熟果處理區）", rule: "填寫今日熟果與客流數據，可依園區需求自由增減欄位" },
-    weekly:     { phase: "after",  badge: "開店後分析", title: "開店後｜週報與全園區供需分析", rule: "檢視客流、熟果供給、果子腐敗耗損與本週分流結論" },
-    ai:         { phase: "after",  badge: "開店後參謀", title: "開店後｜AI 建議與隱私閘道", rule: "首次或新增欄位時自動跳出隱私檢查，產出多方案優缺點與風險" },
-    validation: { phase: "after",  badge: "設定與驗證", title: "設定與驗證（多款 AI API ＋ 回測）", rule: "自由切換 Gemini / OpenAI / Claude / OpenRouter / 本機 Ollama" }
-  };
+  const PARAM_FIELDS = [
+    { key: "plants",      label: "全園株數",     step: 100 },
+    { key: "berryG",      label: "單果重(g)",    step: 0.1 },
+    { key: "calib",       label: "校正係數",     step: 0.05 },
+    { key: "rainMm",      label: "大雨門檻(mm)", step: 0.5 },
+    { key: "rainHours",   label: "雨時門檻(時)", step: 1 },
+    { key: "freezerCap",  label: "冷凍上限(斤)", step: 5 },
+    { key: "laborCap",    label: "採收上限(斤)", step: 5 },
+    { key: "pricePick",   label: "現場價(元)",   step: 10 },
+    { key: "priceEarly",  label: "先採價(元)",   step: 10 },
+    { key: "priceFrozen", label: "冷凍價(元)",   step: 10 }
+  ];
 
-  const state = {
-    activeTab: "overview",
-    theme: "light",
-    moreOpen: false,
-    inputFields: clone(DEFAULT_INPUT_FIELDS),
-    forecastDays: clone(window.BerryData.AUTO_FORECAST_DAYS),
-    weatherSource: "內建氣象＋元旦連假",
-    bossParams: clone(window.BerryData.DEFAULT_BOSS_PARAMS),
-    skus: clone(window.BerryData.DEFAULT_SKUS),
-    zones: clone(window.BerryData.DEFAULT_ZONES),
-    loyverseRecords: clone(window.BerryData.DEFAULT_LOYVERSE_RECORDS),
-    aiConfig: {
-      provider: "simulation",
-      geminiApiKey: "",
-      geminiModel: "gemini-2.5-flash",
-      openaiApiKey: "",
-      openaiModel: "gpt-4o-mini",
-      claudeApiKey: "",
-      claudeModel: "claude-sonnet-4-20250514",
-      customApiKey: "",
-      customBaseUrl: "https://openrouter.ai/api/v1",
-      customModel: "openai/gpt-4o-mini",
-      ollamaUrl: "http://localhost:11434",
-      ollamaModel: "llama3.1:8b"
-    },
-    // 隱私確認記憶：第一次為 null（強制展開），確認後可收合；有新欄位導致 schemaHash 變動時自動跳出重審！
-    privacyConfirmedHash: null,
-    privacyPanelOpen: true,
-    aiFlow: {
-      fuzzIndirect: false,
-      deidResult: null,
-      adviceResult: null
-    },
-    todos: [
-      { id: "TD-1", text: "今日 15:00 前先通知工廠週四提前拉貨，並開快閃禮盒", done: false },
-      { id: "TD-0", text: "C 區未滿 5 天安全採收期，元旦前禁止開放採果", done: true }
-    ],
-    ledger: clone(window.BerryData.DEFAULT_LEDGER)
+  const PROVIDER_DEFAULTS = {
+    simulation:    { model: "", url: "", needsKey: false, needsUrl: false, needsModel: false },
+    gemini:        { model: "gemini-2.5-flash", url: "", needsKey: true, needsUrl: false, needsModel: true },
+    openai:        { model: "gpt-4o-mini", url: "", needsKey: true, needsUrl: false, needsModel: true },
+    claude:        { model: "claude-sonnet-4-20250514", url: "", needsKey: true, needsUrl: false, needsModel: true },
+    custom_openai: { model: "openai/gpt-4o-mini", url: "https://openrouter.ai/api/v1", needsKey: true, needsUrl: true, needsModel: true },
+    ollama:        { model: "llama3.1:8b", url: "http://localhost:11434", needsKey: false, needsUrl: true, needsModel: true }
   };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -89,9 +44,39 @@
 
   function ic(name, size) { return window.BerryIcons.get(name, size || 18); }
 
+  const state = {
+    activeTab: "today",
+    theme: "light",
+    scenarioId: "A",
+    isDemoData: true,
+    isOffline: false,
+    segments: clone(window.BerryData.DEFAULT_SEGMENTS),
+    weatherData: clone(window.BerryData.DEMO_SCENARIOS.A),
+    freezerStock: 20,
+    sellable: 20,
+    modifiedPick: null,
+    modifyOpen: false,
+    todayReport: { pickJin: 0, freezeJin: 0, wasteJin: 0 },
+    actualLogs: [],      // 僅存真實手動回報紀錄，預設空陣列（不補假數字）
+    decisionLogs: [],
+    loyverseRecords: clone(window.BerryData.DEFAULT_LOYVERSE_RECORDS),
+    paramOverrides: {},
+    weatherCfg: clone(window.BerryEngine.DEFAULT_WEATHER_CFG),
+    aiConfig: {
+      provider: "simulation",
+      geminiApiKey: "", geminiModel: "gemini-2.5-flash",
+      openaiApiKey: "", openaiModel: "gpt-4o-mini",
+      claudeApiKey: "", claudeModel: "claude-sonnet-4-20250514",
+      customApiKey: "", customBaseUrl: "https://openrouter.ai/api/v1", customModel: "openai/gpt-4o-mini",
+      ollamaUrl: "http://localhost:11434", ollamaModel: "llama3.1:8b"
+    },
+    aiResult: null,
+    expandedRoles: {}
+  };
+
   function hydrateStaticIcons() {
-    document.querySelectorAll(".ic-slot").forEach(slot => {
-      slot.innerHTML = ic(slot.dataset.icon, Number(slot.dataset.size) || 18);
+    document.querySelectorAll(".ic-slot").forEach(el => {
+      el.innerHTML = ic(el.dataset.icon, Number(el.dataset.size) || 18);
     });
   }
 
@@ -100,53 +85,21 @@
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.classList.remove("show"), 2500);
-  }
-
-  function getFieldSchemaHash() {
-    // 只要欄位清單（名稱／增減）改變，指紋就會改變 → 觸發 AI 隱私檢查自動跳出！
-    return state.inputFields.map(f => `${f.id}:${f.label}:${f.unit}`).join("|");
-  }
-
-  function extractDaily6AndCustom() {
-    const map = {};
-    const customFields = [];
-    let extraSupply = 0;
-    let extraFactory = 0;
-    let extraWaste = 0;
-
-    state.inputFields.forEach(f => {
-      const v = Math.max(0, Number(f.value) || 0);
-      if (f.core) {
-        map[f.id] = v;
-      } else {
-        customFields.push({ ...f, value: v, roleLabel: ROLE_LABELS[f.role] || f.role });
-        if (f.role === "supply") extraSupply += v;
-        else if (f.role === "channel" || f.role === "process") extraFactory += v;
-        else if (f.role === "waste") extraWaste += v;
-      }
-    });
-
-    const dailyInput = {
-      harvestJin: Math.max(1, (map.harvestJin ?? 42) + extraSupply),
-      bookedVisitors: map.bookedVisitors ?? 0,
-      walkinVisitors: map.walkinVisitors ?? 0,
-      factoryJin: (map.factoryJin ?? 0) + extraFactory,
-      milkshakeCups: map.milkshakeCups ?? 0,
-      wasteJin: (map.wasteJin ?? 0) + extraWaste
-    };
-    return { dailyInput, customFields };
+    showToast._t = setTimeout(() => el.classList.remove("show"), 2300);
   }
 
   function saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         theme: state.theme,
-        inputFields: state.inputFields,
-        aiConfig: state.aiConfig,
-        privacyConfirmedHash: state.privacyConfirmedHash,
-        todos: state.todos,
-        ledger: state.ledger
+        segments: state.segments,
+        freezerStock: state.freezerStock,
+        sellable: state.sellable,
+        actualLogs: state.actualLogs,
+        decisionLogs: state.decisionLogs,
+        paramOverrides: state.paramOverrides,
+        weatherCfg: state.weatherCfg,
+        aiConfig: state.aiConfig
       }));
     } catch (_) {}
   }
@@ -157,713 +110,442 @@
       if (!raw) return;
       const p = JSON.parse(raw);
       if (p.theme) state.theme = p.theme;
-      if (Array.isArray(p.inputFields) && p.inputFields.length) state.inputFields = p.inputFields;
-      if (p.aiConfig) state.aiConfig = { ...state.aiConfig, ...p.aiConfig };
-      if (typeof p.privacyConfirmedHash === "string") state.privacyConfirmedHash = p.privacyConfirmedHash;
-      if (Array.isArray(p.todos)) state.todos = p.todos;
-      if (Array.isArray(p.ledger)) state.ledger = p.ledger;
+      if (Array.isArray(p.segments) && p.segments.length === 6) state.segments = p.segments;
+      if (typeof p.freezerStock === "number") state.freezerStock = p.freezerStock;
+      if (typeof p.sellable === "number") state.sellable = p.sellable;
+      if (Array.isArray(p.actualLogs)) state.actualLogs = p.actualLogs;
+      if (Array.isArray(p.decisionLogs)) state.decisionLogs = p.decisionLogs;
+      if (p.paramOverrides) state.paramOverrides = p.paramOverrides;
+      if (p.weatherCfg) state.weatherCfg = Object.assign({}, state.weatherCfg, p.weatherCfg);
+      if (p.aiConfig) state.aiConfig = Object.assign({}, state.aiConfig, p.aiConfig);
     } catch (_) {}
   }
 
   function applyTheme() {
     document.documentElement.setAttribute("data-theme", state.theme);
     const btn = document.getElementById("btn-theme-toggle");
-    if (btn) btn.innerHTML = ic(state.theme === "dark" ? "sun" : "moon", 20);
+    if (btn) {
+      btn.innerHTML = state.theme === "dark"
+        ? `${ic("sun", 16)}<span>切換淺色</span>`
+        : `${ic("moon", 16)}<span>切換深色</span>`;
+    }
   }
 
-  function setMoreOpen(open) {
-    state.moreOpen = open;
-    document.getElementById("more-sheet").classList.toggle("open", open);
-    document.getElementById("more-backdrop").classList.toggle("open", open);
+  function applyScenario(id) {
+    const sc = window.BerryData.DEMO_SCENARIOS[id];
+    if (!sc) return;
+    state.scenarioId = id;
+    state.isDemoData = true;
+    state.isOffline = false;
+    state.segments = clone(window.BerryData.DEFAULT_SEGMENTS);
+    state.weatherData = clone(sc);
+    state.freezerStock = sc.freezerStock;
+    state.sellable = sc.sellable;
+    state.modifiedPick = null;
+    state.modifyOpen = false;
+    state.aiResult = null;
+    renderAll();
   }
 
-  function getComputed() {
-    const { dailyInput, customFields } = extractDaily6AndCustom();
-    const loyverseStats = window.BerryEngine.analyzeLoyverse(
-      state.loyverseRecords, state.skus, state.bossParams
+  function getActiveParams() {
+    return Object.assign({}, window.BerryDecision.PARAMS, state.paramOverrides);
+  }
+
+  function computeAll() {
+    const { counts, input, result } = window.BerryEngine.runDecision(
+      state.segments,
+      state.weatherData,
+      state.freezerStock,
+      state.sellable,
+      state.paramOverrides
     );
-    const evalRes = window.BerryEngine.evaluateDaily6Inputs(
-      dailyInput, state.bossParams, state.zones, state.forecastDays, state.skus, loyverseStats
-    );
-    return { dailyInput, customFields, loyverseStats, evalRes };
+    const params = getActiveParams();
+    const displayPick = state.modifiedPick !== null ? state.modifiedPick : result.pick;
+    return { counts, input, result, params, displayPick };
   }
 
   // ==================== 主渲染 ====================
   function renderAll() {
-    const { dailyInput, customFields, loyverseStats, evalRes } = getComputed();
-    const { todaySummary, summaryLine } = evalRes;
+    const ctx = computeAll();
 
-    const meta = STAGE_META[state.activeTab];
-    document.getElementById("stage-title").textContent = meta.title;
-    document.getElementById("stage-badge").textContent = `${meta.badge} · ${state.weatherSource}`;
+    document.getElementById("top-date-label").textContent = state.weatherData.todayLabel || "今日";
+    document.getElementById("badge-data-mode").style.display = state.isDemoData ? "inline-flex" : "none";
+    document.getElementById("badge-offline").style.display = state.isOffline ? "inline-flex" : "none";
 
-    const ruleEl = document.getElementById("stage-rule");
-    if (state.activeTab === "overview") {
-      ruleEl.textContent = summaryLine;
-    } else if (state.activeTab === "input6") {
-      ruleEl.textContent = `${todaySummary.milkshakeNote} ${todaySummary.wasteNote}`;
-    } else if (state.activeTab === "weekly") {
-      ruleEl.textContent = `7 日總供給 ${evalRes.plan.summary.totalSupplyJin} 斤；透過提前分流可省 ${evalRes.plan.summary.wasteReductionPct}% 果子腐敗耗損。`;
-    } else {
-      ruleEl.textContent = meta.rule;
-    }
-
-    const isBefore = meta.phase === "before";
-    const bBefore = document.getElementById("btn-phase-before");
-    const bAfter = document.getElementById("btn-phase-after");
-    if (bBefore && bAfter) {
-      bBefore.classList.toggle("active-tab", isBefore);
-      bAfter.classList.toggle("active-tab", !isBefore);
-    }
-
-    const openTodos = state.todos.filter(t => !t.done).length;
-    ["desk-todo-pip", "mob-todo-pip"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.style.display = openTodos > 0 ? "flex" : "none";
-        el.textContent = openTodos > 9 ? "!" : String(openTodos);
-      }
-    });
-
-    const moreBtn = document.getElementById("btn-mobile-more");
-    if (moreBtn) {
-      moreBtn.classList.toggle("active", !MOBILE_PRIMARY_TABS.includes(state.activeTab));
-    }
-
-    if (state.activeTab === "overview") renderOverview(evalRes);
-    else if (state.activeTab === "input6") renderInput6(evalRes, loyverseStats);
-    else if (state.activeTab === "weekly") renderWeekly(evalRes, loyverseStats);
-    else if (state.activeTab === "ai") renderAI(evalRes, loyverseStats, customFields, dailyInput);
-    else if (state.activeTab === "validation") renderValidation(evalRes);
+    if (state.activeTab === "today") renderToday(ctx);
+    else if (state.activeTab === "input") renderInput(ctx);
+    else if (state.activeTab === "trend") renderTrend(ctx);
+    else if (state.activeTab === "ai") renderAI(ctx);
   }
 
-  // ==================== TAB 1：Overview（待辦 ＋ 天氣 ＋ 總建議欄） ====================
-  function renderOverview(evalRes) {
-    const { plan, preOpenMetrics, upcoming4DaysBookings, criticalAlert } = evalRes;
-    const m = preOpenMetrics;
+  // ==================== 分頁一：今日結論 ====================
+  function renderToday(ctx) {
+    const { result, params, displayPick } = ctx;
+    const w = state.weatherData;
 
-    // 1. 待辦事項
-    const openCnt = state.todos.filter(t => !t.done).length;
-    const badge = document.getElementById("overview-todo-count");
-    badge.textContent = openCnt > 0 ? `剩 ${openCnt} 項待辦` : "全部完成";
-    badge.className = `pill ${openCnt > 0 ? "pill-gold" : "pill-good"}`;
+    // 1. 主卡
+    document.getElementById("hero-pick-text").textContent = `今天先採 ${displayPick} 斤`;
+    document.getElementById("hero-note").textContent =
+      `全園 ${params.plants.toLocaleString()} 株｜雨前熟果 ${result.beforeRain} 斤`;
 
-    const todoBox = document.getElementById("overview-todo-list");
-    todoBox.innerHTML = state.todos.map((t, i) => `
-      <label class="soft-block" style="display:flex; align-items:center; gap:10px; margin-bottom:8px; cursor:pointer; font-size:15px; font-weight:700;">
-        <input type="checkbox" class="ov-todo-chk" data-idx="${i}" ${t.done ? "checked" : ""} style="width:20px; height:20px; flex-shrink:0;" />
-        <span style="${t.done ? "text-decoration:line-through; opacity:0.6;" : ""}">${esc(t.text)}</span>
-      </label>
-    `).join("");
+    // 修改滑桿同步
+    const slider = document.getElementById("modify-pick-slider");
+    slider.max = String(Math.max(10, result.beforeRain));
+    slider.value = String(displayPick);
+    document.getElementById("modify-val-label").textContent = `${displayPick} 斤`;
+    document.getElementById("modify-slider-box").classList.toggle("open", state.modifyOpen);
 
-    todoBox.querySelectorAll(".ov-todo-chk").forEach(c => {
-      c.addEventListener("change", (e) => {
-        state.todos[Number(e.target.dataset.idx)].done = e.target.checked;
-        saveState();
-        renderAll();
-      });
+    // LINE 分享連結（限 4 行：日期、先採幾斤、怎麼分配、明天雨量）
+    const tmrMm = (w.dailyRainMm && w.dailyRainMm[1] !== undefined) ? w.dailyRainMm[1] : w.rainMm;
+    const tmrProb = Math.round(((w.dailyRainProb && w.dailyRainProb[1] !== undefined) ? w.dailyRainProb[1] : w.rainProb) * 100);
+    const lineMsg = [
+      `${w.todayLabel || "今日"} A 草莓園`,
+      `今天先採：${displayPick} 斤`,
+      `分配：販售 ${result.toSell} 斤／冷凍 ${result.toFreeze} 斤`,
+      `明日雨量：${tmrMm} 毫米（${tmrProb}%）`
+    ].join("\n");
+    document.getElementById("btn-line-share").href =
+      `https://line.me/R/share?text=${encodeURIComponent(lineMsg)}`;
+
+    // 條件顯示「詢問團購」
+    document.getElementById("btn-ask-groupbuy").style.display = result.askGroupBuy ? "inline-flex" : "none";
+
+    // 2. 採收分配圖（橫向堆疊）
+    window.BerryCharts.renderAllocationStackedBar(document.getElementById("chart-alloc-bar"), result);
+
+    // 3. 降雨門檻半圓儀表
+    const rainProbPct = Math.round((w.rainProb || 0) * 100);
+    window.BerryCharts.renderRainThresholdGauge(
+      document.getElementById("chart-rain-gauge"),
+      rainProbPct,
+      result.threshold
+    );
+
+    // 4. 冷凍庫水位圖
+    window.BerryCharts.renderFreezerTank(
+      document.getElementById("chart-freezer-tank"),
+      state.freezerStock,
+      result.toFreeze,
+      params.freezerCap
+    );
+
+    // 5. 採與不採比較圖
+    requestAnimationFrame(() => {
+      window.BerryCharts.drawCompareWasteChart(
+        document.getElementById("canvas-compare-waste"),
+        result.wasteIfNot,
+        result.wasteIfPick
+      );
     });
 
-    // 2. 天氣（7 日自動查詢）
-    document.getElementById("weather-strip").innerHTML = plan.dailyPlans.map(d => {
-      const cls = d.rainPct >= 60 ? "is-rain" : (d.holidayTag ? "is-holiday" : "");
-      const wKey = d.iconKey || window.BerryIcons.weatherKey(d.rainPct);
-      const verdictHtml = d.riskLevel === "danger"
-        ? `${ic("warn", 14)} 提前分流`
-        : (d.riskLevel === "warn" ? `${ic("stop", 14)} 防超收` : `${ic("check", 14)} 平穩`);
+    // 6. 未來 3 天天氣（索引 1, 2, 3）
+    const wGrid = document.getElementById("weather-3day-grid");
+    const next3 = [1, 2, 3].filter(i => i < w.temps.length);
+    wGrid.innerHTML = next3.map(i => {
+      const mm = (w.dailyRainMm && w.dailyRainMm[i] !== undefined) ? w.dailyRainMm[i] : 0;
+      const pct = Math.round(((w.dailyRainProb && w.dailyRainProb[i] !== undefined) ? w.dailyRainProb[i] : 0) * 100);
+      const temp = w.temps[i];
+      const dateStr = (w.dates && w.dates[i]) || `D+${i}`;
+      const dowStr = (w.dows && w.dows[i]) || "";
+      const isRain = mm >= params.rainMm || pct >= 60;
       return `
-        <div class="w-tile ${cls}">
-          <div class="w-date tabular">${d.date}(${d.dow})</div>
-          ${d.holidayTag ? `<span class="w-hol">${esc(d.holidayTag)}</span>` : `<span style="height:18px;"></span>`}
-          <div class="w-icon">${ic(wKey, 30)}</div>
-          <div class="w-meta tabular">雨${d.rainPct}% · ${d.tempC}°C</div>
-          <div class="w-verdict" style="display:flex; align-items:center; gap:3px;">${verdictHtml}</div>
+        <div class="w3-tile ${isRain ? "is-rain" : ""}">
+          <div class="tabular">${esc(dateStr)}(${esc(dowStr)})</div>
+          <div>${ic(window.BerryIcons.weatherKey(mm, pct), 32)}</div>
+          <div class="tabular">${mm} 毫米</div>
+          <div class="tabular">降雨 ${pct}%</div>
+          <div class="tabular">${temp}°C</div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  // ==================== 分頁二：填寫資料 ====================
+  function renderInput(ctx) {
+    const { counts } = ctx;
+
+    // 1. 6 個觀測段（分 3 層，每層 2 段）
+    const strata = ["迎風／排水邊緣", "日照充足", "遮陰／品種差異"];
+    const segBox = document.getElementById("segments-container");
+    segBox.innerHTML = strata.map(st => {
+      const segs = state.segments.filter(s => s.stratum === st);
+      return `
+        <div class="stratum-title">${esc(st)}（2 段 × 5 株）</div>
+        <div class="segment-grid">
+          ${segs.map(seg => `
+            <div class="seg-card">
+              <div class="seg-head">
+                <span class="seg-name">${esc(seg.name)}</span>
+                <button class="cam-disabled" disabled>
+                  ${ic("camera", 16)}<span>影像辨識：開發中</span>
+                </button>
+              </div>
+              ${FRUIT_META.map(fm => `
+                <div class="fruit-row">
+                  <span class="fruit-label">${ic(fm.icon, 20)}<span>${fm.label}</span></span>
+                  <div class="stepper">
+                    <button class="step-btn seg-step" data-seg="${seg.id}" data-key="${fm.key}" data-delta="-1" aria-label="減少">－</button>
+                    <span class="step-val tabular">${seg[fm.key]}</span>
+                    <button class="step-btn seg-step" data-seg="${seg.id}" data-key="${fm.key}" data-delta="1" aria-label="增加">＋</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          `).join("")}
         </div>
       `;
     }).join("");
 
-    // 3. 總建議欄：重大預警 ＋ 6 大輸出 ＋ 預約客＆假期提醒
-    const vPill = document.getElementById("overview-verdict-pill");
-    vPill.textContent = m.shortageLabel;
-    vPill.className = `pill ${m.shortageLevel === "short" ? "pill-bad" : (m.shortageLevel === "tight" ? "pill-gold" : "pill-good")}`;
-
-    const cBox = document.getElementById("critical-box");
-    if (criticalAlert) {
-      cBox.style.display = "block";
-      document.getElementById("critical-title").textContent = criticalAlert.title;
-      document.getElementById("critical-desc").textContent = criticalAlert.desc;
-    } else {
-      cBox.style.display = "none";
-    }
-
-    const shortPillCls = m.shortageLevel === "short" ? "pill-bad" : (m.shortageLevel === "tight" ? "pill-gold" : "pill-good");
-    const shortIcon = m.shortageLevel === "short" ? "stop" : (m.shortageLevel === "tight" ? "warn" : "check");
-
-    document.getElementById("preopen-outputs").innerHTML = `
-      <div class="kpi-card">
-        <div class="kpi-top">
-          <span>是否會不夠</span>
-          <span class="pill ${shortPillCls}">${ic(shortIcon, 14)} ${m.shortageLevel === "short" ? "缺果" : (m.shortageLevel === "tight" ? "偏緊" : "充足")}</span>
-        </div>
-        <div class="kpi-num" style="font-size:28px; color:${m.shortageLevel === "short" ? "var(--bad)" : "var(--good)"};">${esc(m.shortageLabel)}</div>
-        <div class="kpi-note">${esc(m.shortageDetail)}</div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-top">
-          <span>總果量（今日可用）</span>
-          <span class="pill pill-soft">${ic("lock", 13)} 鎖定 ${m.lockedJinToday} 斤</span>
-        </div>
-        <div class="kpi-num tabular">${m.totalFruitJin} 斤</div>
-        <div class="kpi-note">已排除 C 區未滿 5 天安全採收期</div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-top">
-          <span>已經預定的果量</span>
-          <span class="pill pill-gold">優先保留</span>
-        </div>
-        <div class="kpi-num tabular">${m.reservedFruitJin} 斤</div>
-        <div class="kpi-note">預約客 ${m.bookedVisitorsToday} 人 ＋ 禮盒 ${m.reservedGiftJin} 斤</div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-top">
-          <span>可供現場遊客採收量</span>
-          <span class="pill pill-good">可接 ~${m.walkinEstGuests} 人</span>
-        </div>
-        <div class="kpi-num tabular">${m.walkinAvailableJin} 斤</div>
-        <div class="kpi-note">扣除預定果量後之現場安全額度</div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-top">
-          <span>可供做成奶昔數量</span>
-          <span class="pill pill-soft">${ic("cup", 14)} 每杯 0.25 斤</span>
-        </div>
-        <div class="kpi-num tabular">${m.milkshakeAvailableCups} 杯</div>
-        <div class="kpi-note">上限動用 ${m.milkshakePoolJin} 斤（優先用即熟果）</div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-top">
-          <span>當日價格（建議）</span>
-          <span class="pill pill-gold">${ic("priceTag", 14)} 現場採果</span>
-        </div>
-        <div class="kpi-num tabular">$${m.todaySuggestedPrice} / 斤</div>
-        <div class="kpi-note">${esc(m.priceReason)}</div>
-      </div>
-    `;
-
-    document.getElementById("booking-4day-list").innerHTML = upcoming4DaysBookings.map(b => `
-      <div class="reminder-item ${b.highCrowd ? "is-hot" : ""}" style="background:var(--card);">
-        <div>
-          <div class="tabular">${esc(b.label)} ${b.holidayTag ? `<span class="pill pill-gold" style="margin-left:4px;">${esc(b.holidayTag)}</span>` : ""}</div>
-          <div style="font-size:13px; color:var(--muted);">預估採收 ${b.estJin} 斤 · 降雨 ${b.rainPct}%</div>
-        </div>
-        <span class="pill ${b.highCrowd ? "pill-bad" : "pill-good"}">${b.guests} 位預約</span>
-      </div>
-    `).join("");
-
-    document.getElementById("holiday-reminder-list").innerHTML = window.BerryData.UPCOMING_HOLIDAYS.map(h => `
-      <div class="reminder-item ${h.daysAway <= 3 ? "is-alert" : "is-hot"}" style="flex-direction:column; align-items:flex-start; gap:4px;">
-        <div style="width:100%; display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <strong>${esc(h.name)}（${esc(h.dateRange)}）</strong>
-          <span class="pill ${h.daysAway <= 3 ? "pill-bad" : "pill-gold"}">剩 ${h.daysAway} 天 · ${esc(h.crowdBoost)}</span>
-        </div>
-        <div style="font-size:13px; color:var(--ink);">${esc(h.tip)}</div>
-      </div>
-    `).join("");
-  }
-
-  // ==================== TAB 2：填入資訊（可自行增減欄位） ====================
-  function renderInput6(evalRes, loyverseStats) {
-    const grid = document.getElementById("dynamic-fields-grid");
-    grid.innerHTML = state.inputFields.map((f, idx) => `
-      <div class="input-tile">
-        <div class="field-head-row">
-          <label for="dyn-f-${idx}" style="display:flex; align-items:center; gap:6px;">
-            <span>${idx + 1}. ${esc(f.label)}</span>
-            <span class="unit-tag">${esc(f.unit)}${f.core ? "" : " · " + esc(ROLE_LABELS[f.role] || "")}</span>
-          </label>
-          ${state.inputFields.length > 1
-            ? `<button class="del-field-btn" data-del-idx="${idx}" title="移除此欄位" aria-label="移除 ${esc(f.label)}">${ic("trash", 15)}</button>`
-            : ""}
-        </div>
-        <input class="field-input tabular dyn-field-inp" data-idx="${idx}" id="dyn-f-${idx}" type="number" min="0" step="${f.step || 1}" value="${f.value}" />
-      </div>
-    `).join("");
-
-    grid.querySelectorAll(".dyn-field-inp").forEach(inp => {
-      inp.addEventListener("input", (e) => {
-        const i = Number(e.target.dataset.idx);
-        state.inputFields[i].value = Math.max(0, parseFloat(e.target.value) || 0);
-      });
-    });
-
-    grid.querySelectorAll(".del-field-btn").forEach(btn => {
+    segBox.querySelectorAll(".seg-step").forEach(btn => {
       btn.addEventListener("click", (e) => {
-        const i = Number(e.currentTarget.dataset.delIdx);
-        const removed = state.inputFields.splice(i, 1)[0];
-        state.aiFlow.deidResult = null;
+        const b = e.currentTarget;
+        const seg = state.segments.find(s => s.id === b.dataset.seg);
+        if (!seg) return;
+        const k = b.dataset.key;
+        seg[k] = Math.max(0, (Number(seg[k]) || 0) + Number(b.dataset.delta));
+        state.modifiedPick = null;
+        state.aiResult = null;
         saveState();
         renderAll();
-        showToast(`已移除欄位「${removed.label}」`);
       });
     });
 
-    const ts = evalRes.todaySummary;
-    document.getElementById("input6-quick-diag").innerHTML = `
-      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-        ${ic("chart", 16)}
-        <span>今日遊客估採 <strong>${ts.visitorTotalJin} 斤</strong>（預約 ${ts.bookedJin} ＋現場 ${ts.walkinJin}）｜奶昔耗 <strong>${ts.milkshakeJin} 斤</strong>｜剩餘調度 <strong>${ts.todayRemainJin} 斤</strong></span>
-      </div>
-      <div style="margin-top:6px; color:var(--bad); display:flex; align-items:center; gap:6px;">
-        ${ic("bulb", 16)}<span>${esc(ts.milkshakeNote)}</span>
-      </div>
-    `;
+    // 2. 熟度分布圖
+    document.getElementById("ripeness-note").textContent =
+      `全熟 ${counts.ripe}｜轉色 ${counts.turning}｜白果 ${counts.white}｜裂果 ${counts.cracked}`;
 
-    const sel = document.getElementById("order-check-day");
-    const prev = sel.value || "1";
-    sel.innerHTML = evalRes.plan.dailyPlans.map((day, idx) =>
-      `<option value="${idx}">${day.date}(${day.dow})${day.holidayTag ? " " + day.holidayTag : ""}｜可接上限 ${day.toBe.safeOrderCapJin} 斤</option>`
-    ).join("");
-    sel.value = prev < evalRes.plan.dailyPlans.length ? prev : "0";
+    // 3. 今日回報步進器（採收、冷凍、丟棄）
+    const repItems = [
+      { key: "pickJin",   label: "採收（斤）" },
+      { key: "freezeJin", label: "冷凍（斤）" },
+      { key: "wasteJin",  label: "丟棄（斤）" }
+    ];
+    const repBox = document.getElementById("today-log-steppers");
+    repBox.innerHTML = repItems.map(it => `
+      <div class="report-item">
+        <span>${it.label}</span>
+        <div class="stepper">
+          <button class="step-btn rep-step" data-key="${it.key}" data-delta="-1">－</button>
+          <input class="report-inp tabular rep-inp" data-key="${it.key}" type="number" min="0" step="0.5" value="${state.todayReport[it.key]}" />
+          <button class="step-btn rep-step" data-key="${it.key}" data-delta="1">＋</button>
+        </div>
+      </div>
+    `).join("");
+
+    repBox.querySelectorAll(".rep-step").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        const k = e.currentTarget.dataset.key;
+        const d = Number(e.currentTarget.dataset.delta);
+        state.todayReport[k] = Math.max(0, Math.round((state.todayReport[k] + d) * 10) / 10);
+        renderInput(computeAll());
+      });
+    });
+    repBox.querySelectorAll(".rep-inp").forEach(inp => {
+      inp.addEventListener("change", (e) => {
+        state.todayReport[e.target.dataset.key] = Math.max(0, parseFloat(e.target.value) || 0);
+      });
+    });
+
+    // 4. Loyverse 平日／假日平均採果量
+    const loyAvg = window.BerryEngine.summarizeLoyverseAvg(state.loyverseRecords);
+    document.getElementById("loyverse-note").textContent =
+      `平日平均 ${loyAvg.weekdayAvg} 斤｜假日平均 ${loyAvg.weekendAvg} 斤`;
 
     requestAnimationFrame(() => {
-      window.BerryCharts.drawSkuContributionChart(
-        document.getElementById("chart-sku-contrib"),
-        loyverseStats.rankedBerrySkus
+      window.BerryCharts.drawRipenessChart(document.getElementById("canvas-ripeness"), counts);
+      window.BerryCharts.drawLoyverseAvgChart(
+        document.getElementById("canvas-loyverse-avg"),
+        loyAvg.weekdayAvg,
+        loyAvg.weekendAvg
       );
     });
   }
 
-  // ==================== TAB 3：週報分析（全園區供需關係專區 ＋ 報廢／收益／分流） ====================
-  function renderWeekly(evalRes, loyverseStats) {
-    const { plan } = evalRes;
-    const sum = plan.summary;
-    const topSku = loyverseStats.rankedBerrySkus[0];
-    const botSku = loyverseStats.rankedBerrySkus[loyverseStats.rankedBerrySkus.length - 1];
+  // ==================== 分頁三：本週趨勢 ====================
+  function renderTrend(ctx) {
+    const { result } = ctx;
+    const series = window.BerryEngine.compute7DaySeries(state.segments, state.weatherData, state.paramOverrides);
+    const latestLog = state.actualLogs.length ? state.actualLogs[state.actualLogs.length - 1] : null;
+    const disp = window.BerryEngine.computeDisposition(result, latestLog);
 
-    // 計算 7 日客流總人數、雨天客流流失、果子腐敗來源拆解
-    const totalEstGuests = plan.dailyPlans.reduce((s, d) => s + Math.round(d.predictedWalkinJin / 0.8), 0);
-    const totalBookedGuests = plan.dailyPlans.reduce((s, d) => s + (d.bookedVisitors || 18), 0);
-    const totalBaseDemand = Math.round(plan.dailyPlans.reduce((s, d) => s + d.baselineDemandJin, 0) * 10) / 10;
-    const rainRotJin = Math.round(Math.max(0, sum.totalAsIsWaste - sum.totalToBeWaste) * 10) / 10;
+    window.BerryCharts.renderDispositionDonut(document.getElementById("chart-disposition-donut"), disp);
 
-    // 1. 全園區供需關係總覽（3 塊平衡板 ＋ 逐日客流與腐損表）
-    document.getElementById("weekly-sd-cards").innerHTML = `
-      <div class="sd-box sd-good">
-        <div class="sd-label">園區總熟果供給（7 日）</div>
-        <div class="sd-val tabular">${sum.totalSupplyJin} 台斤</div>
-        <div class="sd-sub">田間熟成總量 ${Math.round((sum.totalSupplyJin + sum.totalLockedJin) * 10) / 10} 斤（C 區施藥鎖定 ${sum.totalLockedJin} 斤）</div>
-      </div>
+    document.getElementById("est-actual-legend").style.display = state.actualLogs.length ? "flex" : "none";
 
-      <div class="sd-box sd-warn">
-        <div class="sd-label">預估客流與總需求（7 日）</div>
-        <div class="sd-val tabular">${totalEstGuests + totalBookedGuests} 人 / ${totalBaseDemand} 斤</div>
-        <div class="sd-sub">預約 ${totalBookedGuests} 人 ＋ 現場散客估 ${totalEstGuests} 人（雨天客流降 7 成）</div>
-      </div>
+    requestAnimationFrame(() => {
+      window.BerryCharts.draw7DayTrendChart(document.getElementById("canvas-7day-trend"), series);
+      window.BerryCharts.drawEstVsActualChart(
+        document.getElementById("canvas-est-actual"),
+        document.getElementById("est-actual-empty"),
+        state.actualLogs
+      );
+    });
+  }
 
-      <div class="sd-box sd-bad">
-        <div class="sd-label">果子爛掉與耗損追蹤</div>
-        <div class="sd-val tabular">${sum.totalAsIsWaste} → ${sum.totalToBeWaste} 斤</div>
-        <div class="sd-sub">雨天滯留腐損 ${rainRotJin} 斤靠提前分流救回，僅剩自然採摘損 ${sum.totalToBeWaste} 斤</div>
-      </div>
-    `;
+  // ==================== 分頁四：AI 影子決策 ====================
+  function highlightMask(text) {
+    return esc(text).replace(/\[([^\]]+)\]/g, '<span class="tok-mask">[$1]</span>');
+  }
 
-    document.getElementById("table-supply-demand-detail").innerHTML = `
-      <thead>
-        <tr>
-          <th>日期</th>
-          <th class="num">預估客流(人)</th>
-          <th class="num">可用供給(斤)</th>
-          <th class="num">總需求(斤)</th>
-          <th class="num">供需差(斤)</th>
-          <th class="num">果子爛掉(原→新)</th>
-          <th>供需狀態</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${plan.dailyPlans.map(d => {
-          const estGuests = Math.round(d.predictedWalkinJin / 0.8) + (d.bookedVisitors || 18);
-          const gapSign = d.rawGapJin >= 0 ? "+" : "";
-          const statePill = d.riskLevel === "danger"
-            ? `<span class="pill pill-bad">雨天供過於求（易腐損）</span>`
-            : (d.riskLevel === "warn" ? `<span class="pill pill-gold">客流大於供給（防缺果）</span>` : `<span class="pill pill-good">供需平衡</span>`);
-          return `
-            <tr class="${d.riskLevel === "danger" ? "row-bad" : ""}">
-              <td class="tabular">${d.date}(${d.dow})${d.holidayTag ? " " + ic("star", 13) : ""}</td>
-              <td class="num tabular">${estGuests} 人</td>
-              <td class="num tabular">${d.usableSupplyJin}</td>
-              <td class="num tabular">${d.baselineDemandJin}</td>
-              <td class="num tabular" style="color:${d.rawGapJin > 8 ? "var(--bad)" : "var(--ink)"};">${gapSign}${d.rawGapJin}</td>
-              <td class="num tabular">${d.asIs.wasteJin} → <strong>${d.toBe.wasteJin}</strong></td>
-              <td>${statePill}</td>
+  function renderAI(ctx) {
+    const { result, params, displayPick } = ctx;
+
+    // 1. 目前建議
+    document.getElementById("ai-pick-banner").textContent = `今天先採 ${displayPick} 斤`;
+
+    // 預設載入離線示範結果（並標示「離線示範」）
+    if (!state.aiResult) {
+      state.aiResult = window.BerryAI.generateOfflineRoles(result, state.weatherData, state.freezerStock, params);
+    }
+
+    const modeBadge = document.getElementById("ai-mode-badge");
+    modeBadge.textContent = state.aiResult.isOfflineDemo ? "離線示範" : state.aiResult.modelLabel;
+    modeBadge.className = `pill ${state.aiResult.isOfflineDemo ? "pill-gold" : "pill-good"}`;
+    document.getElementById("ai-fallback-note").textContent = state.aiResult.fallbackNotice || "";
+
+    // 2. 三角色卡片（財務、營運、行銷）
+    const stanceCls = st => (st === "支持" ? "pill-good" : (st === "反對" ? "pill-bad" : "pill-gold"));
+    const grid = document.getElementById("ai-roles-grid");
+    grid.innerHTML = state.aiResult.roles.map(r => {
+      const exp = Boolean(state.expandedRoles[r.role]);
+      return `
+        <div class="role-card ${exp ? "expanded" : ""}" data-role="${esc(r.role)}" role="button" tabindex="0">
+          <div class="role-head">
+            <span class="role-name">${ic(r.icon, 22)}<span>${esc(r.role)}</span></span>
+            <span class="pill ${stanceCls(r.stance)}">${esc(r.stance)}</span>
+          </div>
+          <div class="role-reason">${esc(r.reason)}</div>
+          <div class="role-detail">
+            <div><span class="pill pill-good">優點</span> ${esc(r.pro)}</div>
+            <div><span class="pill pill-bad">缺點</span> ${esc(r.con)}</div>
+            <div><span class="pill pill-gold">風險</span> ${esc(r.risk)}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    grid.querySelectorAll(".role-card").forEach(card => {
+      const toggle = () => {
+        const role = card.dataset.role;
+        state.expandedRoles[role] = !state.expandedRoles[role];
+        card.classList.toggle("expanded", state.expandedRoles[role]);
+      };
+      card.addEventListener("click", toggle);
+      card.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+    });
+
+    // 3. 三條風險橫條
+    const risks = window.BerryAI.computeRiskBars(result, state.weatherData, state.freezerStock, params);
+    window.BerryCharts.renderRiskBars(document.getElementById("ai-risk-bars"), risks);
+
+    // 4. 去識別化對照
+    const deid = window.BerryAI.buildDeidPair(result, state.weatherData, state.freezerStock, params);
+    document.getElementById("deid-raw").textContent = deid.rawText;
+    document.getElementById("deid-masked").innerHTML = highlightMask(deid.maskedText);
+
+    // 5. 決策紀錄表
+    const tbl = document.getElementById("table-decision-log");
+    if (!state.decisionLogs.length) {
+      tbl.innerHTML = `<tbody><tr><td style="text-align:center; color:var(--muted);">尚無決策紀錄</td></tr></tbody>`;
+    } else {
+      tbl.innerHTML = `
+        <thead><tr><th>日期</th><th>動作</th><th>採收量</th></tr></thead>
+        <tbody>
+          ${state.decisionLogs.slice(0, 8).map(l => `
+            <tr>
+              <td class="tabular">${esc(l.date)}</td>
+              <td><span class="pill ${l.action === "照建議執行" || l.action === "接受建議" ? "pill-good" : "pill-gold"}">${esc(l.action)}</span></td>
+              <td class="tabular">${l.pick} 斤</td>
             </tr>
-          `;
-        }).join("")}
-      </tbody>
-    `;
-
-    // 2. 3 張經營分析 KPI
-    document.getElementById("weekly-kpis").innerHTML = `
-      <div class="kpi-card">
-        <div class="kpi-top">
-          <span>7 天預估報廢</span>
-          <span class="pill pill-good">省 ${sum.wasteReductionPct}%</span>
-        </div>
-        <div class="kpi-num tabular">${sum.totalToBeWaste} 斤</div>
-        <div class="kpi-note">原 ${sum.totalAsIsWaste} 斤 → 少爛 ${sum.totalWasteSaved} 斤</div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-top">
-          <span>動態分配收益</span>
-          <span class="pill pill-gold">+$${sum.totalRevGain.toLocaleString()}</span>
-        </div>
-        <div class="kpi-num tabular">$${sum.totalToBeRev.toLocaleString()}</div>
-        <div class="kpi-note">可用熟果 ${sum.totalSupplyJin} 斤（鎖定 ${sum.totalLockedJin} 斤）</div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-top">
-          <span>最賺品項（每斤）</span>
-          <span class="pill pill-bad">奶昔 $${botSku ? botSku.contribPerJin : 188}</span>
-        </div>
-        <div class="kpi-num" style="font-size:26px; padding:4px 0;">${esc(topSku ? topSku.name.split("（")[0] : "草莓冰淇淋")}</div>
-        <div class="kpi-note">每台斤貢獻 $${topSku ? topSku.contribPerJin : 738}（最優先）</div>
-      </div>
-    `;
-
-    // 3. 本週分流結論表
-    document.getElementById("table-summary-alloc").innerHTML = `
-      <thead>
-        <tr>
-          <th>日期</th>
-          <th class="num">採果</th>
-          <th class="num">禮盒</th>
-          <th class="num">工廠</th>
-          <th class="num">冰品</th>
-          <th class="num">報廢</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${plan.dailyPlans.map(d => `
-          <tr class="${d.riskLevel === "danger" ? "row-bad" : ""}">
-            <td class="tabular">${d.date}(${d.dow})${d.holidayTag ? " " + ic("star", 13) : ""}</td>
-            <td class="num">${d.toBe.walkin}</td>
-            <td class="num">${d.toBe.gift}${d.toBe.flashGift > 0 ? `<span style="color:var(--deep);">*</span>` : ""}</td>
-            <td class="num">${d.toBe.factory}</td>
-            <td class="num">${d.toBe.process}</td>
-            <td class="num">${d.toBe.wasteJin}</td>
-          </tr>
-        `).join("")}
-      </tbody>
-    `;
-
-    requestAnimationFrame(() => {
-      window.BerryCharts.drawSupplyDemandWeatherChart(
-        document.getElementById("chart-supply-demand"),
-        plan.dailyPlans
-      );
-    });
+          `).join("")}
+        </tbody>
+      `;
+    }
   }
 
-  // ==================== TAB 4：AI 建議（智慧收合隱私檢查 ＋ 優缺點／風險／可能問題） ====================
-  function highlightMasked(text, clues) {
-    let html = esc(text);
-    html = html.replace(/\[([^\]]+)\]/g, '<span class="tok-mask">[$1]</span>');
-    clues.forEach(c => {
-      const k = esc(c.phrase);
-      html = html.split(k).join(`<span class="tok-leak">${k}</span>`);
-    });
-    return html;
-  }
-
-  function formatRestored(text) {
-    return esc(text).replace(/\{\{RESTORED:([^}]+)\}\}/g, '<span class="tok-restored">$1</span>');
-  }
-
-  function ensureDeid(evalRes, loyverseStats, customFields, dailyInput) {
-    const raw = window.BerryAI.buildRawProposalContext(
-      evalRes.calibratedBoss,
-      evalRes.plan,
-      loyverseStats,
-      {
-        question: "本週有大雨與元旦連假，滯留熟果該怎麼分流最省耗損？",
-        constraint: `今日收成 ${dailyInput.harvestJin} 斤、奶昔 ${dailyInput.milkshakeCups} 杯、損耗 ${dailyInput.wasteJin} 斤`
-      },
-      customFields
-    );
-    state.aiFlow.deidResult = window.BerryAI.deidentifyText(
-      raw, state.bossParams, state.aiFlow.fuzzIndirect
-    );
-  }
-
-  function renderAI(evalRes, loyverseStats, customFields, dailyInput) {
-    ensureDeid(evalRes, loyverseStats, customFields, dailyInput);
-    const deid = state.aiFlow.deidResult;
-    const currentHash = getFieldSchemaHash();
-    const isFirstTime = state.privacyConfirmedHash === null;
-    const hasNewFields = !isFirstTime && state.privacyConfirmedHash !== currentHash;
-    const needsConfirm = isFirstTime || hasNewFields;
-
-    // 若為第一次或出現新欄位，強制展開隱私檢查區塊！
-    if (needsConfirm) {
-      state.privacyPanelOpen = true;
-    }
-
-    const statusPill = document.getElementById("privacy-status-pill");
-    if (isFirstTime) {
-      statusPill.textContent = "首次使用需先確認";
-      statusPill.className = "pill pill-bad";
-    } else if (hasNewFields) {
-      statusPill.textContent = "偵測到新欄位，請重新確認";
-      statusPill.className = "pill pill-bad";
-    } else {
-      statusPill.textContent = "已確認（可收合）";
-      statusPill.className = "pill pill-good";
-    }
-
-    const toggleBtn = document.getElementById("btn-toggle-privacy-panel");
-    if (needsConfirm) {
-      toggleBtn.style.display = "none";
-    } else {
-      toggleBtn.style.display = "inline-flex";
-      toggleBtn.innerHTML = state.privacyPanelOpen
-        ? `${ic("chevronUp", 16)}<span>收合隱私檢查</span>`
-        : `${ic("chevronDown", 16)}<span>展開隱私檢查</span>`;
-    }
-
-    document.getElementById("privacy-collapsed-bar").style.display = (!needsConfirm && !state.privacyPanelOpen) ? "flex" : "none";
-    document.getElementById("privacy-expanded-body").style.display = (needsConfirm || state.privacyPanelOpen) ? "block" : "none";
-    document.getElementById("privacy-collapsed-text").textContent =
-      `隱私檢查已確認（已遮蔽 ${deid.mappingTable.length} 處機密），目前無新增欄位；可安心直接問 AI`;
-
-    const chk = document.getElementById("chk-boss-approve");
-    const callBtn = document.getElementById("btn-call-ai");
-    if (!needsConfirm) {
-      chk.checked = true;
-      callBtn.disabled = false;
-    } else {
-      callBtn.disabled = !chk.checked;
-    }
-
-    document.getElementById("pane-raw-context").textContent = deid.rawText;
-    document.getElementById("pane-masked-context").innerHTML = highlightMasked(deid.maskedText, deid.remainingClues);
-
-    const fuzzBtn = document.getElementById("btn-toggle-fuzz");
-    fuzzBtn.innerHTML = state.aiFlow.fuzzIndirect
-      ? `${ic("undo", 16)}<span>還原線索比較</span>`
-      : `${ic("sparkle", 16)}<span>模糊化 ${deid.detectedClues.length} 處線索</span>`;
-
-    const tl = document.getElementById("traffic-light-box");
-    const isGreen = deid.riskLevel === "green";
-    tl.style.background = isGreen ? "var(--goodbg)" : "var(--badbg)";
-    tl.style.color = isGreen ? "var(--good)" : "var(--bad)";
-    tl.innerHTML = `
-      <strong style="display:flex; align-items:center; gap:6px;">
-        ${ic(isGreen ? "dotGood" : "dotBad", 16)}
-        <span>${isGreen ? "綠燈安全" : "紅燈警示"}（猜猜看測試｜已遮 ${deid.mappingTable.length} 處機密）</span>
-      </strong>
-      <div style="font-size:14px; margin-top:3px;">${esc(deid.attackerGuess)}</div>
-    `;
-
-    // 渲染 3 個建議（明確列出：優點、缺點、風險、可能遇到的問題）
-    const sec = document.getElementById("ai-result-section");
-    if (state.aiFlow.adviceResult) {
-      sec.style.display = "flex";
-      const adv = state.aiFlow.adviceResult;
-      document.getElementById("ai-model-tag").textContent = adv.modelLabel;
-      document.getElementById("ai-fallback-banner").innerHTML = adv.fallbackWarning
-        ? `<div class="soft-block" style="background:var(--badbg); color:var(--bad); font-weight:900; font-size:14px;">${esc(adv.fallbackWarning)}</div>`
-        : "";
-
-      document.getElementById("ai-options-grid").innerHTML = adv.options.map(o => `
-        <div class="opt-card ${o.recommended ? "rec" : ""}">
-          <div style="display:flex; justify-content:space-between; gap:6px; align-items:flex-start;">
-            <strong style="font-size:15px;">${esc(o.title)}</strong>
-            <span class="pill ${o.recommended ? "pill-good" : "pill-soft"}">${esc(o.tag || "")}</span>
-          </div>
-          <div style="font-size:13.5px; margin-bottom:4px;">${formatRestored(o.restoredSummary || o.summary)}</div>
-
-          <div class="adv-section">
-            <div class="adv-section-title" style="color:var(--good);">${ic("check", 14)}<span>優點</span></div>
-            <ul class="adv-list">${(o.pros || []).map(x => `<li>${formatRestored(x)}</li>`).join("")}</ul>
-          </div>
-
-          <div class="adv-section">
-            <div class="adv-section-title" style="color:var(--bad);">${ic("stop", 14)}<span>缺點</span></div>
-            <ul class="adv-list">${(o.cons || []).map(x => `<li>${formatRestored(x)}</li>`).join("")}</ul>
-          </div>
-
-          <div class="adv-section">
-            <div class="adv-section-title" style="color:var(--ink);">${ic("warn", 14)}<span>風險評估</span></div>
-            <div>${formatRestored(o.risks || "")}</div>
-          </div>
-
-          <div class="adv-section">
-            <div class="adv-section-title" style="color:var(--muted);">${ic("bulb", 14)}<span>可能遇到的問題</span></div>
-            <ul class="adv-list">${(o.issues || []).map(x => `<li>${formatRestored(x)}</li>`).join("")}</ul>
-          </div>
-        </div>
-      `).join("");
-
-      const doneCnt = adv.blindspots.filter(b => b.status).length;
-      document.getElementById("blindspot-progress-tag").textContent = `${doneCnt} / ${adv.blindspots.length}`;
-
-      const list = document.getElementById("blindspot-list");
-      list.innerHTML = adv.blindspots.map((b, i) => `
-        <div class="blind-row">
-          <div>
-            <span class="pill ${b.severity === "高" ? "pill-bad" : "pill-gold"}" style="margin-right:6px;">${esc(b.severity)}風險</span>
-            <strong>${formatRestored(b.restoredTitle || b.title)}</strong>
-          </div>
-          <div class="blind-btns">
-            <button class="choice-btn ${b.status === "todo" ? "is-todo" : ""}" data-bs="${i}" data-st="todo">待處理</button>
-            <button class="choice-btn ${b.status === "accept" ? "is-accept" : ""}" data-bs="${i}" data-st="accept">接受</button>
-            <button class="choice-btn ${b.status === "na" ? "is-na" : ""}" data-bs="${i}" data-st="na">略過</button>
-          </div>
-        </div>
-      `).join("");
-
-      list.querySelectorAll(".choice-btn").forEach(btn => {
-        btn.addEventListener("click", (e) => {
-          adv.blindspots[Number(e.target.dataset.bs)].status = e.target.dataset.st;
-          renderAI(evalRes, loyverseStats, customFields, dailyInput);
-        });
-      });
-    } else {
-      sec.style.display = "none";
-    }
-
-    document.getElementById("table-decision-ledger").innerHTML = `
-      <thead><tr><th>日期</th><th>採納方案</th><th>結果</th></tr></thead>
-      <tbody>
-        ${state.ledger.map(l => `
-          <tr>
-            <td class="tabular">${esc(l.date)}</td>
-            <td>${esc(l.chosenPlan)}</td>
-            <td><span class="pill pill-good">${esc(l.actualOutcome)}</span></td>
-          </tr>
-        `).join("")}
-      </tbody>
-    `;
-  }
-
-  // ==================== TAB 5：設定與驗證（多款 AI API 選項 ＋ 回測） ====================
-  function syncProviderFormUI(provider) {
+  // ==================== 設定視窗 ====================
+  function syncProviderInputs(provider) {
     const meta = PROVIDER_DEFAULTS[provider] || PROVIDER_DEFAULTS.simulation;
-    document.getElementById("cfg-active-pill").textContent = meta.label;
-    document.getElementById("cfg-model-wrap").style.display = meta.needsModel ? "flex" : "none";
-    document.getElementById("cfg-key-wrap").style.display = meta.needsKey ? "flex" : "none";
-    document.getElementById("cfg-url-wrap").style.display = meta.needsUrl ? "flex" : "none";
+    document.getElementById("cfg-model-box").style.display = meta.needsModel ? "block" : "none";
+    document.getElementById("cfg-key-box").style.display = meta.needsKey ? "block" : "none";
+    document.getElementById("cfg-url-box").style.display = meta.needsUrl ? "block" : "none";
 
     const c = state.aiConfig;
-    const modelInput = document.getElementById("cfg-model-name");
-    const keyInput = document.getElementById("cfg-api-key");
-    const urlInput = document.getElementById("cfg-base-url");
+    const m = document.getElementById("cfg-model");
+    const k = document.getElementById("cfg-key");
+    const u = document.getElementById("cfg-url");
+    if (provider === "gemini") { m.value = c.geminiModel; k.value = c.geminiApiKey; }
+    else if (provider === "openai") { m.value = c.openaiModel; k.value = c.openaiApiKey; }
+    else if (provider === "claude") { m.value = c.claudeModel; k.value = c.claudeApiKey; }
+    else if (provider === "custom_openai") { m.value = c.customModel; k.value = c.customApiKey; u.value = c.customBaseUrl; }
+    else if (provider === "ollama") { m.value = c.ollamaModel; u.value = c.ollamaUrl; }
+  }
 
-    if (provider === "gemini") {
-      modelInput.value = c.geminiModel || meta.model;
-      keyInput.value = c.geminiApiKey || "";
-      keyInput.placeholder = "AIza...";
-    } else if (provider === "openai") {
-      modelInput.value = c.openaiModel || meta.model;
-      keyInput.value = c.openaiApiKey || "";
-      keyInput.placeholder = "sk-...";
-    } else if (provider === "claude") {
-      modelInput.value = c.claudeModel || meta.model;
-      keyInput.value = c.claudeApiKey || "";
-      keyInput.placeholder = "sk-ant-...";
-    } else if (provider === "custom_openai") {
-      modelInput.value = c.customModel || meta.model;
-      keyInput.value = c.customApiKey || "";
-      keyInput.placeholder = "OpenRouter / Groq / DeepSeek Key";
-      urlInput.value = c.customBaseUrl || meta.url;
-    } else if (provider === "ollama") {
-      modelInput.value = c.ollamaModel || meta.model;
-      urlInput.value = c.ollamaUrl || meta.url;
+  function renderSettingsModal() {
+    document.querySelectorAll("#scenario-btns [data-scenario]").forEach(btn => {
+      btn.style.background = btn.dataset.scenario === state.scenarioId && state.isDemoData ? "var(--gold)" : "";
+      btn.style.color = btn.dataset.scenario === state.scenarioId && state.isDemoData ? "#1b2854" : "";
+    });
+    document.getElementById("cfg-provider").value = state.aiConfig.provider;
+    syncProviderInputs(state.aiConfig.provider);
+
+    const p = getActiveParams();
+    const grid = document.getElementById("params-editor-grid");
+    const extraFields = [
+      { key: "__freezerStock", label: "冷凍庫存(斤)", val: state.freezerStock, step: 1 },
+      { key: "__sellable",     label: "可售上限(斤)", val: state.sellable, step: 1 },
+      { key: "__openHour",     label: "開園時間(時)", val: state.weatherCfg.openHour, step: 1 },
+      { key: "__closeHour",    label: "閉園時間(時)", val: state.weatherCfg.closeHour, step: 1 },
+      { key: "__rainHourMm",   label: "雨時閾值(mm)", val: state.weatherCfg.rainHourMm, step: 0.1 }
+    ];
+
+    grid.innerHTML =
+      PARAM_FIELDS.map(f => `
+        <div class="param-tile">
+          <label for="pm-${f.key}">${f.label}</label>
+          <input class="field-input tabular" id="pm-${f.key}" data-pkey="${f.key}" type="number" step="${f.step}" value="${p[f.key]}" style="min-height:38px;" />
+        </div>
+      `).join("") +
+      extraFields.map(f => `
+        <div class="param-tile">
+          <label for="pm-${f.key}">${f.label}</label>
+          <input class="field-input tabular" id="pm-${f.key}" data-pkey="${f.key}" type="number" step="${f.step}" value="${f.val}" style="min-height:38px;" />
+        </div>
+      `).join("");
+  }
+
+  // ==================== 天氣同步（Open-Meteo） ====================
+  async function syncWeather() {
+    showToast("正在更新 Open-Meteo 7 日天氣…");
+    const loyAvg = window.BerryEngine.summarizeLoyverseAvg(state.loyverseRecords);
+    const res = await window.BerryEngine.fetchLiveWeather(
+      state.weatherCfg,
+      loyAvg.weekdayAvg,
+      loyAvg.weekendAvg,
+      state.paramOverrides
+    );
+    if (res.ok) {
+      state.weatherData = res.weather;
+      state.isDemoData = false;
+      state.isOffline = false;
+      state.modifiedPick = null;
+      state.aiResult = null;
+      renderAll();
+      showToast("已更新最新 7 日天氣預報");
+    } else {
+      // 連線失敗改用示範情境並顯示「離線」標籤
+      const sc = window.BerryData.DEMO_SCENARIOS[state.scenarioId] || window.BerryData.DEMO_SCENARIOS.A;
+      state.weatherData = clone(sc);
+      state.isDemoData = true;
+      state.isOffline = true;
+      renderAll();
+      showToast("目前離線，已改用示範情境");
     }
   }
 
-  function renderValidation(evalRes) {
-    document.getElementById("cfg-ai-provider").value = state.aiConfig.provider;
-    syncProviderFormUI(state.aiConfig.provider);
-
-    const bt = window.BerryEngine.runSeasonBacktest(evalRes.calibratedBoss, state.zones, state.skus);
-    document.getElementById("backtest-results").innerHTML = `
-      <table>
-        <thead><tr><th>28 天回測指標</th><th class="num">現行</th><th class="num">莓煩惱</th></tr></thead>
-        <tbody>
-          <tr class="row-good"><td>報廢率</td><td class="num">${bt.asIsWasteRatePct}%</td><td class="num">${bt.toBeWasteRatePct}% (省 ${bt.wasteReductionPct}%)</td></tr>
-          <tr><td>累計報廢</td><td class="num">${bt.asIsWasteJin} 斤</td><td class="num">${bt.toBeWasteJin} 斤</td></tr>
-          <tr class="row-good"><td>總邊際收益</td><td class="num">$${bt.asIsRevenue.toLocaleString()}</td><td class="num">$${bt.toBeRevenue.toLocaleString()} (+${bt.revenueLiftPct}%)</td></tr>
-          <tr><td>超收攔截(20筆)</td><td class="num">無防呆</td><td class="num">${bt.overbookInterceptRatePct}%</td></tr>
-        </tbody>
-      </table>
-    `;
-
-    const pt = window.BerryAI.runPrivacyBenchmark(state.bossParams);
-    document.getElementById("privacy-test-results").innerHTML = `
-      <table>
-        <thead><tr><th>10 筆隱私壓測</th><th class="num">結果</th></tr></thead>
-        <tbody>
-          <tr class="row-good"><td>直接個資／金額／配方殘留</td><td class="num">${pt.leakedDirect} / ${pt.totalDirect} (${pt.directResidualRatePct}%)</td></tr>
-          <tr class="row-good"><td>猜猜看間接線索偵測率</td><td class="num">${pt.caughtIndirect} / ${pt.totalIndirect} (${pt.indirectCatchRatePct}%)</td></tr>
-          <tr><td>高風險紅黃燈降為綠燈</td><td class="num">${pt.highRiskBefore} 筆 → ${pt.highRiskAfter} 筆</td></tr>
-        </tbody>
-      </table>
-    `;
-  }
-
-  // ==================== 自動查新竹關西 7 日天氣 ====================
-  async function syncLiveWeather() {
-    showToast("正在查詢新竹關西 7 日氣象…");
-    try {
-      const url = "https://api.open-meteo.com/v1/forecast?latitude=24.79&longitude=121.18&daily=temperature_2m_max,precipitation_probability_max&timezone=Asia%2FTaipei&forecast_days=7";
-      const resp = await fetch(url);
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      const data = await resp.json();
-      const dows = ["日", "一", "二", "三", "四", "五", "六"];
-      const holidays = { "12-31": "跨年夜", "01-01": "元旦連假", "01-02": "元旦連假", "01-03": "元旦連假" };
-
-      state.forecastDays = data.daily.time.map((iso, i) => {
-        const dt = new Date(iso + "T00:00:00");
-        const mmdd = iso.slice(5);
-        const dowIdx = dt.getDay();
-        const rainPct = Math.round(data.daily.precipitation_probability_max[i] ?? 20);
-        const tempC = Math.round(data.daily.temperature_2m_max[i] ?? 20);
-        const isWeekend = dowIdx === 0 || dowIdx === 6 || mmdd === "01-01";
-        return {
-          date: mmdd.replace("-", "/"),
-          dow: dows[dowIdx],
-          isWeekend,
-          holidayTag: holidays[mmdd] || "",
-          rainPct,
-          tempC,
-          weather: rainPct >= 70 ? "大雨" : (rainPct >= 40 ? "陰雨" : "晴雲"),
-          iconKey: window.BerryIcons.weatherKey(rainPct),
-          bookedVisitors: isWeekend ? 46 : 16,
-          confirmedGiftJin: isWeekend ? 18 : 11,
-          factoryContractJin: 8
-        };
-      });
-      state.weatherSource = "Open-Meteo 即時氣象";
-      renderAll();
-      showToast("已同步新竹關西最新 7 日天氣！");
-    } catch (_) {
-      state.weatherSource = "內建氣象＋元旦連假";
-      renderAll();
-      showToast("離線中，已採用新竹關西內建預報與元旦連假");
-    }
-  }
-
-  // ==================== 事件綁定 ====================
+  // ==================== 分頁與事件綁定 ====================
   function switchTab(tabId) {
     state.activeTab = tabId;
-    setMoreOpen(false);
     document.querySelectorAll("[data-tab]").forEach(b => {
       const active = b.dataset.tab === tabId;
       b.classList.toggle("active-tab", active);
@@ -876,25 +558,58 @@
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
+  function recordDecision(actionName) {
+    const { displayPick } = computeAll();
+    state.decisionLogs.unshift({
+      date: state.weatherData.todayLabel || "今日",
+      action: actionName,
+      pick: displayPick
+    });
+    saveState();
+    renderAll();
+    showToast(`已紀錄：${actionName}（${displayPick} 斤）`);
+  }
+
   function initEvents() {
     document.querySelectorAll("[data-tab]").forEach(btn => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
-    document.getElementById("btn-phase-before").addEventListener("click", () => switchTab("overview"));
-    document.getElementById("btn-phase-after").addEventListener("click", () => {
-      switchTab(state.activeTab === "overview" ? "input6" : state.activeTab);
+    // 「？」說明彈窗
+    document.querySelectorAll(".help-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const info = window.BerryData.HELP_TEXTS[btn.dataset.help];
+        if (!info) return;
+        document.getElementById("help-modal-title").textContent = info.title;
+        document.getElementById("help-modal-body").textContent = info.body;
+        document.getElementById("help-modal").classList.add("open");
+      });
+    });
+    document.getElementById("btn-close-help").addEventListener("click", () => {
+      document.getElementById("help-modal").classList.remove("open");
+    });
+    document.getElementById("help-modal").addEventListener("click", (e) => {
+      if (e.target.id === "help-modal") e.target.classList.remove("open");
     });
 
-    document.getElementById("btn-mobile-more").addEventListener("click", () => setMoreOpen(!state.moreOpen));
-    document.getElementById("more-backdrop").addEventListener("click", () => setMoreOpen(false));
-    document.getElementById("btn-more-sync").addEventListener("click", () => { setMoreOpen(false); syncLiveWeather(); });
-    document.getElementById("btn-more-theme").addEventListener("click", () => {
-      state.theme = state.theme === "dark" ? "light" : "dark";
-      applyTheme();
-      saveState();
-      setMoreOpen(false);
-      renderAll();
+    // 設定彈窗
+    document.getElementById("btn-open-settings").addEventListener("click", () => {
+      renderSettingsModal();
+      document.getElementById("settings-modal").classList.add("open");
+    });
+    document.getElementById("btn-close-settings").addEventListener("click", () => {
+      document.getElementById("settings-modal").classList.remove("open");
+    });
+    document.getElementById("settings-modal").addEventListener("click", (e) => {
+      if (e.target.id === "settings-modal") e.target.classList.remove("open");
+    });
+
+    document.querySelectorAll("#scenario-btns [data-scenario]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        applyScenario(btn.dataset.scenario);
+        renderSettingsModal();
+        showToast(`已切換：${window.BerryData.DEMO_SCENARIOS[btn.dataset.scenario].label}`);
+      });
     });
 
     document.getElementById("btn-theme-toggle").addEventListener("click", () => {
@@ -904,46 +619,103 @@
       renderAll();
     });
 
-    document.getElementById("btn-sync-weather").addEventListener("click", syncLiveWeather);
-    document.getElementById("btn-goto-input6").addEventListener("click", () => switchTab("input6"));
-    document.getElementById("btn-goto-ai").addEventListener("click", () => switchTab("ai"));
+    document.getElementById("cfg-provider").addEventListener("change", (e) => {
+      syncProviderInputs(e.target.value);
+    });
 
-    // 新增自訂欄位（會改變 schemaHash → AI 頁自動跳出隱私重審！）
-    document.getElementById("btn-add-field").addEventListener("click", () => {
-      const lbl = document.getElementById("new-field-label").value.trim();
-      if (!lbl) { showToast("請先輸入新欄位名稱"); return; }
-      const unit = document.getElementById("new-field-unit").value.trim() || "台斤";
-      const role = document.getElementById("new-field-role").value;
-      state.inputFields.push({
-        id: `custom_${Date.now()}`,
-        label: lbl,
-        unit,
-        role,
-        value: 0,
-        step: 1,
-        core: false
+    document.getElementById("btn-reset-params").addEventListener("click", () => {
+      state.paramOverrides = {};
+      state.weatherCfg = clone(window.BerryEngine.DEFAULT_WEATHER_CFG);
+      const sc = window.BerryData.DEMO_SCENARIOS[state.scenarioId] || window.BerryData.DEMO_SCENARIOS.A;
+      state.freezerStock = sc.freezerStock;
+      state.sellable = sc.sellable;
+      saveState();
+      renderSettingsModal();
+      renderAll();
+      showToast("已還原預設參數");
+    });
+
+    document.getElementById("btn-save-settings").addEventListener("click", () => {
+      const p = document.getElementById("cfg-provider").value;
+      const m = document.getElementById("cfg-model").value.trim();
+      const k = document.getElementById("cfg-key").value.trim();
+      const u = document.getElementById("cfg-url").value.trim();
+      state.aiConfig.provider = p;
+      if (p === "gemini") { state.aiConfig.geminiModel = m || "gemini-2.5-flash"; state.aiConfig.geminiApiKey = k; }
+      else if (p === "openai") { state.aiConfig.openaiModel = m || "gpt-4o-mini"; state.aiConfig.openaiApiKey = k; }
+      else if (p === "claude") { state.aiConfig.claudeModel = m || "claude-sonnet-4-20250514"; state.aiConfig.claudeApiKey = k; }
+      else if (p === "custom_openai") { state.aiConfig.customModel = m || "openai/gpt-4o-mini"; state.aiConfig.customApiKey = k; state.aiConfig.customBaseUrl = u || "https://openrouter.ai/api/v1"; }
+      else if (p === "ollama") { state.aiConfig.ollamaModel = m || "llama3.1:8b"; state.aiConfig.ollamaUrl = u || "http://localhost:11434"; }
+
+      document.querySelectorAll("#params-editor-grid [data-pkey]").forEach(inp => {
+        const key = inp.dataset.pkey;
+        const val = parseFloat(inp.value);
+        if (isNaN(val)) return;
+        if (key === "__freezerStock") state.freezerStock = Math.max(0, val);
+        else if (key === "__sellable") state.sellable = Math.max(0, val);
+        else if (key === "__openHour") state.weatherCfg.openHour = Math.max(0, Math.min(23, Math.round(val)));
+        else if (key === "__closeHour") state.weatherCfg.closeHour = Math.max(0, Math.min(23, Math.round(val)));
+        else if (key === "__rainHourMm") state.weatherCfg.rainHourMm = Math.max(0, val);
+        else state.paramOverrides[key] = val;
       });
-      document.getElementById("new-field-label").value = "";
-      document.getElementById("chk-boss-approve").checked = false;
+
+      state.modifiedPick = null;
+      state.aiResult = null;
       saveState();
+      document.getElementById("settings-modal").classList.remove("open");
       renderAll();
-      showToast(`已新增欄位「${lbl}」，下次問 AI 前會自動跳出隱私檢查`);
+      showToast("設定已儲存");
     });
 
-    document.getElementById("btn-reset-fields").addEventListener("click", () => {
-      state.inputFields = clone(DEFAULT_INPUT_FIELDS);
-      saveState();
+    // 分頁一：接受 / 修改滑桿 / 詢問團購 / 更新天氣
+    document.getElementById("btn-accept-pick").addEventListener("click", () => {
+      state.modifyOpen = false;
+      recordDecision("接受建議");
+    });
+    document.getElementById("btn-modify-pick").addEventListener("click", () => {
+      state.modifyOpen = !state.modifyOpen;
+      renderToday(computeAll());
+    });
+    document.getElementById("modify-pick-slider").addEventListener("input", (e) => {
+      const v = Math.round(parseFloat(e.target.value) * 10) / 10;
+      state.modifiedPick = v;
+      document.getElementById("modify-val-label").textContent = `${v} 斤`;
+      document.getElementById("hero-pick-text").textContent = `今天先採 ${v} 斤`;
+    });
+    document.getElementById("btn-confirm-modify").addEventListener("click", () => {
+      state.modifyOpen = false;
+      recordDecision("修改採收量");
+    });
+    document.getElementById("btn-cancel-modify").addEventListener("click", () => {
+      state.modifiedPick = null;
+      state.modifyOpen = false;
       renderAll();
-      showToast("已還原預設 6 個欄位");
     });
+    document.getElementById("btn-ask-groupbuy").addEventListener("click", () => {
+      const { result } = computeAll();
+      const msg = `A 草莓園雨前鮮採釋出，預計可提供約 ${result.toSell} 斤，請問團購是否需要？`;
+      window.open(`https://line.me/R/share?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+    });
+    document.getElementById("btn-sync-weather").addEventListener("click", syncWeather);
 
-    document.getElementById("btn-save-6").addEventListener("click", () => {
+    // 分頁二：儲存今日回報 / Loyverse CSV
+    document.getElementById("btn-save-today-log").addEventListener("click", () => {
+      const { result } = computeAll();
+      const dateStr = (state.weatherData.dates && state.weatherData.dates[0]) || "今日";
+      const entry = {
+        date: dateStr,
+        estPick: result.pick,
+        actualPick: state.todayReport.pickJin,
+        freezeJin: state.todayReport.freezeJin,
+        wasteJin: state.todayReport.wasteJin
+      };
+      const idx = state.actualLogs.findIndex(x => x.date === dateStr);
+      if (idx >= 0) state.actualLogs[idx] = entry;
+      else state.actualLogs.push(entry);
       saveState();
-      switchTab("overview");
-      showToast("已存檔並更新「開店前今日結論」與「週報供需」！");
+      showToast("已儲存今日回報，可至「本週趨勢」查看");
     });
 
-    // Loyverse CSV 匯入
     document.getElementById("btn-upload-csv").addEventListener("click", () => {
       document.getElementById("loyverse-file-input").click();
     });
@@ -956,111 +728,40 @@
         if (!res.ok) { showToast(res.error); return; }
         state.loyverseRecords = res.records;
         renderAll();
-        showToast(`已匯入 ${res.records.length} 筆 Loyverse 紀錄！`);
+        showToast(`已匯入 ${res.records.length} 筆 Loyverse 紀錄`);
       };
       reader.readAsText(file, "UTF-8");
       e.target.value = "";
     });
 
-    // 超收攔截
-    document.getElementById("btn-check-order").addEventListener("click", () => {
-      const { evalRes } = getComputed();
-      const idx = Number(document.getElementById("order-check-day").value);
-      const qty = Math.max(1, Number(document.getElementById("order-check-qty").value) || 0);
-      const chk = window.BerryEngine.checkOrderInterception(evalRes.plan.dailyPlans, idx, qty);
-      document.getElementById("order-check-result").innerHTML = `
-        <div class="soft-block" style="background:${chk.allowed ? "var(--goodbg)" : "var(--badbg)"}; color:${chk.allowed ? "var(--good)" : "var(--bad)"}; font-weight:900; font-size:14px; display:flex; align-items:flex-start; gap:8px;">
-          ${ic(chk.allowed ? "check" : "stop", 18)}
-          <span>${esc(chk.message)}</span>
-        </div>
-      `;
+    // 分頁四：AI 去識別化勾選與送出 / 照建議執行 / 我要修改
+    document.getElementById("chk-deid-confirm").addEventListener("change", (e) => {
+      document.getElementById("btn-run-ai").disabled = !e.target.checked;
     });
 
-    // AI 隱私檢查收合／展開
-    document.getElementById("btn-toggle-privacy-panel").addEventListener("click", () => {
-      state.privacyPanelOpen = !state.privacyPanelOpen;
-      renderAll();
-    });
-    document.getElementById("btn-expand-privacy").addEventListener("click", () => {
-      state.privacyPanelOpen = true;
-      renderAll();
-    });
-
-    document.getElementById("btn-toggle-fuzz").addEventListener("click", () => {
-      state.aiFlow.fuzzIndirect = !state.aiFlow.fuzzIndirect;
-      renderAll();
-    });
-
-    document.getElementById("chk-boss-approve").addEventListener("change", (e) => {
-      document.getElementById("btn-call-ai").disabled = !e.target.checked;
-    });
-
-    // 送出問 AI → 記住已確認的欄位指紋，並自動收合隱私面板！
-    document.getElementById("btn-call-ai").addEventListener("click", async () => {
-      const btn = document.getElementById("btn-call-ai");
+    document.getElementById("btn-run-ai").addEventListener("click", async () => {
+      const btn = document.getElementById("btn-run-ai");
       btn.disabled = true;
-      btn.innerHTML = `${ic("sync", 18)}<span>AI 分析與本機還原中…</span>`;
-
-      state.privacyConfirmedHash = getFieldSchemaHash();
-      state.privacyPanelOpen = false;
-      saveState();
-
-      const { dailyInput, customFields, loyverseStats, evalRes } = getComputed();
-      ensureDeid(evalRes, loyverseStats, customFields, dailyInput);
-      state.aiFlow.adviceResult = await window.BerryAI.callLiveAI(
-        state.aiConfig, state.aiFlow.deidResult,
-        { planResult: evalRes.plan, bossParams: evalRes.calibratedBoss, loyverseStats }
-      );
-      btn.innerHTML = `${ic("bot", 18)}<span>產出 AI 建議（含優缺點、風險與可能問題）</span>`;
+      btn.textContent = "處理中…";
+      const { result, params } = computeAll();
+      const deid = window.BerryAI.buildDeidPair(result, state.weatherData, state.freezerStock, params);
+      state.aiResult = await window.BerryAI.callShadowAI(state.aiConfig, deid.maskedText, {
+        decisionRes: result,
+        weatherData: state.weatherData,
+        freezerStock: state.freezerStock,
+        params
+      });
+      btn.innerHTML = `${ic("bot", 18)}<span>送出取得角色意見</span>`;
       btn.disabled = false;
       renderAll();
-      showToast("AI 建議已完成！隱私檢查已確認並自動收合");
+      showToast(state.aiResult.fallbackNotice || (state.aiResult.isOfflineDemo ? "已更新離線示範意見" : "已取得 AI 角色意見"));
     });
 
-    document.getElementById("btn-commit-decision").addEventListener("click", () => {
-      const adv = state.aiFlow.adviceResult;
-      if (!adv) return;
-      const left = adv.blindspots.filter(b => !b.status).length;
-      if (left > 0) { showToast(`還有 ${left} 個盲點沒點完喔！`); return; }
-
-      const todos = adv.blindspots.filter(b => b.status === "todo");
-      todos.forEach((b, i) => {
-        const clean = (b.restoredTitle || b.title).replace(/\{\{RESTORED:([^}]+)\}\}/g, "$1");
-        state.todos.unshift({ id: `TD-${Date.now()}-${i}`, text: clean, done: false });
-      });
-      state.ledger.unshift({
-        id: `DEC-${Date.now()}`,
-        date: "12/29",
-        chosenPlan: "雨前 24h 混合動態調度",
-        actualOutcome: `追蹤中（${todos.length}項待辦）`,
-        status: "執行中"
-      });
-      saveState();
-      switchTab("overview");
-      showToast(`已存檔！${todos.length} 項待辦已加到今日結論最上方`);
-    });
-
-    // 多供應商 AI 設定切換與儲存
-    document.getElementById("cfg-ai-provider").addEventListener("change", (e) => {
-      syncProviderFormUI(e.target.value);
-    });
-
-    document.getElementById("btn-save-ai-cfg").addEventListener("click", () => {
-      const p = document.getElementById("cfg-ai-provider").value;
-      const model = document.getElementById("cfg-model-name").value.trim();
-      const key = document.getElementById("cfg-api-key").value.trim();
-      const url = document.getElementById("cfg-base-url").value.trim();
-
-      state.aiConfig.provider = p;
-      if (p === "gemini") { state.aiConfig.geminiModel = model || "gemini-2.5-flash"; state.aiConfig.geminiApiKey = key; }
-      else if (p === "openai") { state.aiConfig.openaiModel = model || "gpt-4o-mini"; state.aiConfig.openaiApiKey = key; }
-      else if (p === "claude") { state.aiConfig.claudeModel = model || "claude-sonnet-4-20250514"; state.aiConfig.claudeApiKey = key; }
-      else if (p === "custom_openai") { state.aiConfig.customModel = model || "openai/gpt-4o-mini"; state.aiConfig.customApiKey = key; state.aiConfig.customBaseUrl = url || "https://openrouter.ai/api/v1"; }
-      else if (p === "ollama") { state.aiConfig.ollamaModel = model || "llama3.1:8b"; state.aiConfig.ollamaUrl = url || "http://localhost:11434"; }
-
-      saveState();
-      renderAll();
-      showToast(`已切換並儲存 AI 引擎：${PROVIDER_DEFAULTS[p].label}`);
+    document.getElementById("btn-exec-suggest").addEventListener("click", () => recordDecision("照建議執行"));
+    document.getElementById("btn-exec-modify").addEventListener("click", () => {
+      state.modifyOpen = true;
+      switchTab("today");
+      showToast("請用滑桿調整今日採收量");
     });
 
     window.addEventListener("resize", () => {
@@ -1073,39 +774,19 @@
   loadState();
   hydrateStaticIcons();
   const params = new URLSearchParams(window.location.search);
+  const scParam = params.get("scenario");
+  if (scParam && window.BerryData.DEMO_SCENARIOS[scParam]) {
+    applyScenario(scParam);
+  }
   if (params.get("theme") === "dark") state.theme = "dark";
   if (params.get("theme") === "light") state.theme = "light";
   applyTheme();
   initEvents();
 
-  const initTab = params.get("tab");
-  if (initTab && STAGE_META[initTab]) {
-    state.activeTab = initTab;
-    document.querySelectorAll("[data-tab]").forEach(b => {
-      const a = b.dataset.tab === initTab;
-      b.classList.toggle("active-tab", a);
-      b.classList.toggle("active", a);
-    });
-    document.querySelectorAll(".tab-panel").forEach(p => {
-      p.classList.toggle("active", p.id === `tab-${initTab}`);
-    });
+  const tabParam = params.get("tab");
+  if (tabParam && ["today", "input", "trend", "ai"].includes(tabParam)) {
+    switchTab(tabParam);
+  } else {
+    renderAll();
   }
-
-  if (params.get("more") === "1") setMoreOpen(true);
-
-  if (params.get("demo") === "ai_full") {
-    const { dailyInput, customFields, loyverseStats, evalRes } = getComputed();
-    state.aiFlow.fuzzIndirect = true;
-    state.privacyConfirmedHash = getFieldSchemaHash();
-    state.privacyPanelOpen = false;
-    ensureDeid(evalRes, loyverseStats, customFields, dailyInput);
-    state.aiFlow.adviceResult = window.BerryAI.generateSimulatedAdvice(
-      evalRes.plan, evalRes.calibratedBoss, loyverseStats, state.aiFlow.deidResult
-    );
-    state.aiFlow.adviceResult.blindspots[0].status = "todo";
-    state.aiFlow.adviceResult.blindspots[1].status = "todo";
-    state.aiFlow.adviceResult.blindspots[2].status = "accept";
-  }
-
-  renderAll();
 })();

@@ -1,196 +1,198 @@
-// 莓煩惱 BerryGuard — 預設資料集、系統自動天氣＆假期行事曆、今日 6 欄輸入
+// 莓煩惱 BerryGuard — A 草莓園基準設定、6 觀測段樣本與四組示範情境（對應規格第 4 步）
 window.BerryData = (function () {
-  // 使用者唯一需要手動輸入的 6 個欄位（今日現場回報）
-  const DEFAULT_DAILY_INPUT = {
-    harvestJin: 42,      // 1. 草莓收成數量（台斤）
-    bookedVisitors: 22,  // 2. 預約遊客量（人，歷史平均 0.85 台斤/人）
-    walkinVisitors: 16,  // 3. 現場遊客量（人，歷史平均 0.80 台斤/人）
-    factoryJin: 10,      // 4. 給工廠的草莓量（台斤）
-    milkshakeCups: 20,   // 5. 奶昔用量（杯，0.25 台斤/杯 = 5 台斤）
-    wasteJin: 6          // 6. 損耗（台斤）
+  const FARM_INFO = {
+    name: "A 草莓園",
+    plants: 10000,
+    weeklyYield: "70～80 斤",
+    freezerCap: 50,
+    staffWeekday: "1 人",
+    staffWeekend: "3～4 人"
   };
 
-  // 系統自動查詢：新竹關西未來 7 日天氣 ＋ 臺灣 2026/2027 元旦連假行事曆（含每日預約客數，唯讀固定）
-  const AUTO_FORECAST_DAYS = [
-    { date: "12/30", dow: "三", isWeekend: false, holidayTag: "",        rainPct: 20, tempC: 21, weather: "多雲", iconKey: "weatherPartly", bookedVisitors: 22, confirmedGiftJin: 12, factoryContractJin: 8 },
-    { date: "12/31", dow: "四", isWeekend: false, holidayTag: "跨年夜",  rainPct: 80, tempC: 23, weather: "大雨", iconKey: "weatherRain",   bookedVisitors: 14, confirmedGiftJin: 10, factoryContractJin: 8 },
-    { date: "01/01", dow: "五", isWeekend: true,  holidayTag: "元旦連假", rainPct: 85, tempC: 24, weather: "豪雨", iconKey: "weatherStorm",  bookedVisitors: 32, confirmedGiftJin: 16, factoryContractJin: 10 },
-    { date: "01/02", dow: "六", isWeekend: true,  holidayTag: "元旦連假", rainPct: 30, tempC: 22, weather: "多雲", iconKey: "weatherPartly", bookedVisitors: 54, confirmedGiftJin: 20, factoryContractJin: 8 },
-    { date: "01/03", dow: "日", isWeekend: true,  holidayTag: "元旦連假", rainPct: 15, tempC: 21, weather: "晴朗", iconKey: "weatherSun",    bookedVisitors: 48, confirmedGiftJin: 18, factoryContractJin: 8 },
-    { date: "01/04", dow: "一", isWeekend: false, holidayTag: "",        rainPct: 20, tempC: 20, weather: "晴雲", iconKey: "weatherPartly", bookedVisitors: 12, confirmedGiftJin: 10, factoryContractJin: 8 },
-    { date: "01/05", dow: "二", isWeekend: false, holidayTag: "",        rainPct: 25, tempC: 21, weather: "多雲", iconKey: "weatherPartly", bookedVisitors: 15, confirmedGiftJin: 11, factoryContractJin: 8 }
+  // 6 個觀測段（3 層 × 2 段，每段 5 株、共 30 株）
+  // 合計：全熟 6、轉色 4、白果 5、綠果 9、裂果 1（裂果不計入 ripe）
+  const DEFAULT_SEGMENTS = [
+    { id: "wind1",  stratum: "迎風／排水邊緣", name: "迎風 1", ripe: 1, turning: 1, white: 1, green: 2, cracked: 1 },
+    { id: "wind2",  stratum: "迎風／排水邊緣", name: "迎風 2", ripe: 1, turning: 0, white: 1, green: 1, cracked: 0 },
+    { id: "sun1",   stratum: "日照充足",       name: "日照 1", ripe: 2, turning: 1, white: 1, green: 2, cracked: 0 },
+    { id: "sun2",   stratum: "日照充足",       name: "日照 2", ripe: 1, turning: 1, white: 1, green: 1, cracked: 0 },
+    { id: "shade1", stratum: "遮陰／品種差異", name: "遮陰 1", ripe: 0, turning: 1, white: 1, green: 2, cracked: 0 },
+    { id: "shade2", stratum: "遮陰／品種差異", name: "遮陰 2", ripe: 1, turning: 0, white: 0, green: 1, cracked: 0 }
   ];
 
-  // 系統自動查詢：接下來會遇到的臺灣重要假期（高人潮提醒）
-  const UPCOMING_HOLIDAYS = [
-    { name: "跨年夜", dateRange: "12/31（四）", daysAway: 1, crowdBoost: "1.4 倍", tip: "下午起可能有出遊潮，但預報大雨請先備室內動線與禮盒" },
-    { name: "元旦 3 天連假", dateRange: "01/01（五）– 01/03（日）", daysAway: 2, crowdBoost: "2.4 倍", tip: "01/02、01/03 放晴預計爆滿！提前鎖定線上禮盒上限防超收" },
-    { name: "農曆春節前採購週", dateRange: "01/23（六）– 01/27（三）", daysAway: 24, crowdBoost: "2.0 倍", tip: "禮盒送禮需求將大增，建議預留 A、D 區大果" }
-  ];
-
-  const DEFAULT_BOSS_PARAMS = {
-    farmName: "夢莓莊園（匿名代稱）",
-    region: "新竹關西",
-    ownerName: "林老闆",
-    weeklyHarvestJin: 280,
-    weekdayWalkinJin: 20,
-    weekendWalkinJin: 64,
-    weeklyWasteJin: 38,
-    splitWalkinPct: 55,
-    splitGiftPct: 25,
-    splitFactoryPct: 20,
-    zoneCount: 4,
-    ripeningLagDays: 2,
-    phiSafetyDays: 5,
-    strawberryCostPerJin: 140
+  // 四組示範情境（共用值：rainDay: 1, freezerStock: 20）
+  // 驗收：
+  // A: beforeRain 49.3, pick 24.9, toSell 20,  toFreeze 4.9,  threshold 58
+  // B: beforeRain 48.2, pick 11.9, toSell 0,   toFreeze 11.9, threshold 64
+  // C: beforeRain 48.2, pick 15.5, toSell 0,   toFreeze 15.5, threshold 64
+  // D: beforeRain 49.3, pick 12.5, toSell 7.6, toFreeze 4.9,  threshold null
+  const DEMO_SCENARIOS = {
+    A: {
+      id: "A",
+      label: "A 週三，明天大雨",
+      shortLabel: "情境 A",
+      todayLabel: "12/30（三）",
+      startDow: 3, // 3 = 週三
+      rainDay: 1,
+      endDay: 4,
+      rainMm: 25,
+      rainProb: 0.7,
+      rainHoursByDay: { 1: 5 },
+      freezerStock: 20,
+      sellable: 20,
+      temps: [20, 18, 14, 14, 16, 17, 18],
+      demand: [7, 7, 7, 25, 25, 7, 7],
+      dailyRainMm: [0, 25, 2, 0, 0, 1, 0],
+      dailyRainProb: [0.2, 0.7, 0.3, 0.15, 0.1, 0.2, 0.2],
+      dates: ["12/30", "12/31", "01/01", "01/02", "01/03", "01/04", "01/05"],
+      dows: ["三", "四", "五", "六", "日", "一", "二"]
+    },
+    B: {
+      id: "B",
+      label: "B 週五，週末有雨 50%",
+      shortLabel: "情境 B",
+      todayLabel: "01/01（五）",
+      startDow: 5, // 5 = 週五
+      rainDay: 1,
+      endDay: 2,
+      rainMm: 25,
+      rainProb: 0.5,
+      rainHoursByDay: { 1: 5, 2: 5 },
+      freezerStock: 20,
+      sellable: 0,
+      temps: [18, 16, 16, 17, 18, 18, 19],
+      demand: [7, 25, 25, 7, 7, 7, 7],
+      dailyRainMm: [1, 25, 20, 2, 0, 0, 1],
+      dailyRainProb: [0.25, 0.5, 0.5, 0.2, 0.15, 0.15, 0.2],
+      dates: ["01/01", "01/02", "01/03", "01/04", "01/05", "01/06", "01/07"],
+      dows: ["五", "六", "日", "一", "二", "三", "四"]
+    },
+    C: {
+      id: "C",
+      label: "C 週五，週末有雨 80%",
+      shortLabel: "情境 C",
+      todayLabel: "01/01（五）",
+      startDow: 5,
+      rainDay: 1,
+      endDay: 2,
+      rainMm: 25,
+      rainProb: 0.8,
+      rainHoursByDay: { 1: 5, 2: 5 },
+      freezerStock: 20,
+      sellable: 0,
+      temps: [18, 16, 16, 17, 18, 18, 19],
+      demand: [7, 25, 25, 7, 7, 7, 7],
+      dailyRainMm: [1, 25, 22, 2, 0, 0, 1],
+      dailyRainProb: [0.25, 0.8, 0.8, 0.2, 0.15, 0.15, 0.2],
+      dates: ["01/01", "01/02", "01/03", "01/04", "01/05", "01/06", "01/07"],
+      dows: ["五", "六", "日", "一", "二", "三", "四"]
+    },
+    D: {
+      id: "D",
+      label: "D 小雨",
+      shortLabel: "情境 D",
+      todayLabel: "12/30（三）",
+      startDow: 3,
+      rainDay: 1,
+      endDay: 4,
+      rainMm: 5,
+      rainProb: 0.7,
+      rainHoursByDay: { 1: 1 },
+      freezerStock: 20,
+      sellable: 20,
+      temps: [20, 18, 14, 14, 16, 17, 18],
+      demand: [7, 7, 7, 25, 25, 7, 7],
+      dailyRainMm: [0, 5, 1, 0, 0, 0, 0],
+      dailyRainProb: [0.2, 0.7, 0.25, 0.15, 0.1, 0.2, 0.2],
+      dates: ["12/30", "12/31", "01/01", "01/02", "01/03", "01/04", "01/05"],
+      dows: ["三", "四", "五", "六", "日", "一", "二"]
+    }
   };
 
-  // Loyverse POS 對應品項主檔（計算每台斤草莓邊際貢獻）
-  const DEFAULT_SKUS = [
-    { id: "SKU-01", name: "現場採果（每台斤）", channel: "walkin", loyverseCategory: "現場採果", price: 380, otherVarCost: 15, berryJinPerUnit: 1.0, acceptsOverripe: false },
-    { id: "SKU-02", name: "精選草莓禮盒（1台斤）", channel: "gift", loyverseCategory: "禮盒預購", price: 450, otherVarCost: 95, berryJinPerUnit: 1.0, acceptsOverripe: false },
-    { id: "SKU-03", name: "工廠代工鮮果（每台斤）", channel: "factory", loyverseCategory: "工廠代工", price: 210, otherVarCost: 12, berryJinPerUnit: 1.0, acceptsOverripe: true },
-    { id: "SKU-04", name: "手作草莓冰淇淋（1份）", channel: "process", loyverseCategory: "園內甜品", price: 85, otherVarCost: 26, berryJinPerUnit: 0.08, acceptsOverripe: true },
-    { id: "SKU-05", name: "鮮果草莓冰棒（1支）", channel: "process", loyverseCategory: "園內甜品", price: 55, otherVarCost: 11, berryJinPerUnit: 0.09, acceptsOverripe: true },
-    { id: "SKU-06", name: "濃郁草莓奶昔（1杯）", channel: "process", loyverseCategory: "園內甜品", price: 95, otherVarCost: 48, berryJinPerUnit: 0.25, acceptsOverripe: true },
-    { id: "SKU-07", name: "觀葉植物（副業）", channel: "other", loyverseCategory: "植物副業", price: 250, otherVarCost: 120, berryJinPerUnit: 0, acceptsOverripe: false }
-  ];
-
-  // 內建 14 日 Loyverse 歷史銷售紀錄
+  // Loyverse 示範紀錄（用於計算平日／假日平均採果量，對齊 demand 7 / 25 斤）
   const DEFAULT_LOYVERSE_RECORDS = [
-    { date: "2026-12-16", dow: "三", rainPct: 20, item: "現場採果（每台斤）", category: "現場採果", qty: 18, grossSales: 6840 },
-    { date: "2026-12-16", dow: "三", rainPct: 20, item: "精選草莓禮盒（1台斤）", category: "禮盒預購", qty: 10, grossSales: 4500 },
-    { date: "2026-12-16", dow: "三", rainPct: 20, item: "手作草莓冰淇淋（1份）", category: "園內甜品", qty: 24, grossSales: 2040 },
-    { date: "2026-12-16", dow: "三", rainPct: 20, item: "濃郁草莓奶昔（1杯）", category: "園內甜品", qty: 16, grossSales: 1520 },
-    { date: "2026-12-17", dow: "四", rainPct: 75, item: "現場採果（每台斤）", category: "現場採果", qty: 5, grossSales: 1900 },
-    { date: "2026-12-17", dow: "四", rainPct: 75, item: "精選草莓禮盒（1台斤）", category: "禮盒預購", qty: 8, grossSales: 3600 },
-    { date: "2026-12-17", dow: "四", rainPct: 75, item: "工廠代工鮮果（每台斤）", category: "工廠代工", qty: 14, grossSales: 2940 },
-    { date: "2026-12-17", dow: "四", rainPct: 75, item: "鮮果草莓冰棒（1支）", category: "園內甜品", qty: 9, grossSales: 495 },
-    { date: "2026-12-19", dow: "六", rainPct: 10, item: "現場採果（每台斤）", category: "現場採果", qty: 68, grossSales: 25840 },
-    { date: "2026-12-19", dow: "六", rainPct: 10, item: "精選草莓禮盒（1台斤）", category: "禮盒預購", qty: 18, grossSales: 8100 },
-    { date: "2026-12-19", dow: "六", rainPct: 10, item: "手作草莓冰淇淋（1份）", category: "園內甜品", qty: 64, grossSales: 5440 },
-    { date: "2026-12-19", dow: "六", rainPct: 10, item: "鮮果草莓冰棒（1支）", category: "園內甜品", qty: 58, grossSales: 3190 },
-    { date: "2026-12-19", dow: "六", rainPct: 10, item: "濃郁草莓奶昔（1杯）", category: "園內甜品", qty: 42, grossSales: 3990 },
-    { date: "2026-12-20", dow: "日", rainPct: 15, item: "現場採果（每台斤）", category: "現場採果", qty: 61, grossSales: 23180 },
-    { date: "2026-12-20", dow: "日", rainPct: 15, item: "精選草莓禮盒（1台斤）", category: "禮盒預購", qty: 15, grossSales: 6750 },
-    { date: "2026-12-20", dow: "日", rainPct: 15, item: "手作草莓冰淇淋（1份）", category: "園內甜品", qty: 55, grossSales: 4675 },
-    { date: "2026-12-26", dow: "六", rainPct: 20, item: "現場採果（每台斤）", category: "現場採果", qty: 65, grossSales: 24700 },
-    { date: "2026-12-26", dow: "六", rainPct: 20, item: "精選草莓禮盒（1台斤）", category: "禮盒預購", qty: 20, grossSales: 9000 },
-    { date: "2026-12-27", dow: "日", rainPct: 80, item: "現場採果（每台斤）", category: "現場採果", qty: 14, grossSales: 5320 },
-    { date: "2026-12-27", dow: "日", rainPct: 80, item: "工廠代工鮮果（每台斤）", category: "工廠代工", qty: 22, grossSales: 4620 }
+    { date: "2026-12-21", dow: "一", item: "現場採果", qty: 6.5 },
+    { date: "2026-12-22", dow: "二", item: "現場採果", qty: 7.2 },
+    { date: "2026-12-23", dow: "三", item: "現場採果", qty: 7.0 },
+    { date: "2026-12-24", dow: "四", item: "現場採果", qty: 6.8 },
+    { date: "2026-12-25", dow: "五", item: "現場採果", qty: 7.5 },
+    { date: "2026-12-26", dow: "六", item: "現場採果", qty: 26.0 },
+    { date: "2026-12-27", dow: "日", item: "現場採果", qty: 24.0 }
   ];
 
-  // 園區 4 分區（C 區未滿 5 天安全採收期 PHI 硬規則鎖定）
-  const DEFAULT_ZONES = [
-    { id: "A", name: "A 區（溫室早熟）", variety: "香水", beds: 18, todaySampleRipeJin: 16, turningRatioPct: 35, ripeningPeakDay: 1, daysSinceSpray: 9 },
-    { id: "B", name: "B 區（露天主力）", variety: "美姬", beds: 24, todaySampleRipeJin: 18, turningRatioPct: 45, ripeningPeakDay: 2, daysSinceSpray: 7 },
-    { id: "C", name: "C 區（露天中熟）", variety: "豐香", beds: 20, todaySampleRipeJin: 12, turningRatioPct: 40, ripeningPeakDay: 4, daysSinceSpray: 3 },
-    { id: "D", name: "D 區（溫室晚熟）", variety: "白草莓", beds: 14, todaySampleRipeJin: 9, turningRatioPct: 30, ripeningPeakDay: 5, daysSinceSpray: 12 }
-  ];
-
-  // 相容舊回測引擎介面
-  const SCENARIOS = {
-    rain_shock: { id: "rain_shock", label: "自動氣象＋元旦連假比對", days: AUTO_FORECAST_DAYS },
-    sunny_surge: {
-      id: "sunny_surge",
-      label: "連假晴朗超收測試",
-      days: AUTO_FORECAST_DAYS.map(d => ({ ...d, rainPct: 10, confirmedGiftJin: d.isWeekend ? 32 : 20 }))
+  // 各卡片「？」說明文字（平時收合，點「？」才開啟）
+  const HELP_TEXTS = {
+    main: {
+      title: "今日採收建議怎麼算？",
+      body: "依據 30 株抽樣熟果推算全園 10,000 株雨前熟果量，再依未來雨量、降雨機率、冷凍庫空間與人力上限，由決策模型算出今天建議先採的台斤數。點「修改」可用滑桿微調。"
+    },
+    alloc: {
+      title: "採收分配圖說明",
+      body: "整條長度代表雨前樹上預估熟果總量（台斤），依模型拆分為「先採販售」、「先採冷凍」與「留在樹上」三段。"
+    },
+    gauge: {
+      title: "降雨門檻怎麼看？",
+      body: "指針代表目標雨日的降雨機率，紅線是模型算出的臨界門檻。超過門檻表示提前採收較划算（顯示「提前採」）；若當日雨量未達大雨門檻（12.7 毫米），則不畫門檻線並顯示「不需判斷」。"
+    },
+    freezer: {
+      title: "冷凍庫水位說明",
+      body: "冷凍庫上限為 50 斤。水位圖顯示目前庫存與今日預計放入冷凍的熟果量，避免冷凍空間爆滿。"
+    },
+    compare: {
+      title: "採與不採比較說明",
+      body: "此為依模型降雨損失參數推算之「情境估算」，比較大雨來臨時「完全不先採」與「照建議先採」的預估丟棄量，非實測保證值。"
+    },
+    weather3: {
+      title: "未來 3 天天氣來源",
+      body: "連線時由 Open-Meteo 取得未來 7 天預報（日均溫、總雨量與最高降雨機率），計算營業時間內（9:00–17:00）每小時達 0.5 毫米之降雨時數；離線時切換為示範情境。"
+    },
+    sample: {
+      title: "30 株分層抽樣法",
+      body: "全園 10,000 株分為 3 層（迎風／排水邊緣、日照充足、遮陰／品種差異），每層取 2 段、每段 5 株，共 30 株。裂果只做紀錄，不計入全熟果（ripe）。"
+    },
+    ripeness: {
+      title: "熟度分布圖",
+      body: "即時統計 6 個觀測段（30 株）的五種果實顆數，連動至雨前採收模型。"
+    },
+    todayLog: {
+      title: "今日回報紀錄",
+      body: "記錄今天實際採收、冷凍與丟棄台斤數，儲存後將自動更新「本週趨勢」的去化圖與估計／實際比較圖。"
+    },
+    loyverse: {
+      title: "Loyverse CSV 匯入",
+      body: "上傳現有 Loyverse POS 匯出之 CSV 銷售報表，系統自動整理「平日平均」與「假日平均」採果台斤數，作為需求參考。"
+    },
+    trend7: {
+      title: "7 日熟果與需求圖",
+      body: "長條代表每日預計熟果（依日均溫積溫推算），折線代表預計現場採果需求，背景淡藍直條表示每日雨量（毫米）。"
+    },
+    donut: {
+      title: "熟果去化分布",
+      body: "彙整目前建議／紀錄之熟果去向：現場採果、冷凍加工、團購與預估丟棄台斤數。"
+    },
+    estActual: {
+      title: "估計與實際比較",
+      body: "呈現每日模型估計採收量與園主於「填寫資料」實際回報採收量之對照；無實測紀錄時保持空白，不補假數字。"
+    },
+    aiRoles: {
+      title: "AI 影子決策三角色",
+      body: "由財務、營運、行銷三個角度檢視同一份採收建議。點開角色卡片可看優點、缺點與風險。未填 API Key 時使用內建規則並標示「離線示範」。"
+    },
+    aiRisk: {
+      title: "三大風險橫條",
+      body: "依目前雨量、剩餘熟果、冷凍水位與人力上限，估算「雨損」、「賣不完」與「人力」三項壓力指標（0–100）。"
+    },
+    aiDeid: {
+      title: "送出前去識別化",
+      body: "呼叫外部 AI 前，於本機將園區名稱與敏感金額轉為代號或級距，並須經園主勾選同意後才送出。"
     }
   };
-
-  // 第六章驗證用：10 筆敏感提案去識別化壓測
-  const PRIVACY_BENCHMARK_SAMPLES = [
-    {
-      id: "P-01",
-      raw: "夢莓莊園（新竹關西）林老闆詢問：本週四降雨80%，A區香水草莓剩38台斤，想聯絡王大明（0912-345-678）的甜心食品廠用每台斤195元收購，另外通知常客陳小美（0933-888-221，新竹市東區光復路一段88號）開團購。",
-      directEntities: ["夢莓莊園", "林老闆", "王大明", "0912-345-678", "甜心食品廠", "195元", "陳小美", "0933-888-221", "新竹市東區光復路一段88號"],
-      indirectClues: ["新竹關西", "香水草莓"]
-    },
-    {
-      id: "P-02",
-      raw: "我們新竹關西的夢莓莊園每週六限定賣白草莓與多肉植物，Loyverse顯示奶昔售價95元成本48元，要不要停賣奶昔改做冰棒？聯絡人張助理0922-111-999。",
-      directEntities: ["夢莓莊園", "95元", "48元", "張助理", "0922-111-999"],
-      indirectClues: ["新竹關西", "每週六限定", "白草莓", "多肉植物"]
-    },
-    {
-      id: "P-03",
-      raw: "林老闆想把2025年新開幕這批豐香草莓給「幸福烘焙坊」（統編24567890）做草莓大福，報價220元/斤，配方是糖度12度加煉乳比例3:1。",
-      directEntities: ["林老闆", "幸福烘焙坊", "24567890", "220元", "糖度12度加煉乳比例3:1"],
-      indirectClues: ["2025年新開幕", "豐香草莓"]
-    },
-    {
-      id: "P-04",
-      raw: "週五豪雨預警，想把禮盒降價促銷，請寄LINE給VIP李小姐0988-776-543與竹科台積電福委會窗口黃先生(03-5678901)，報價每盒390元。",
-      directEntities: ["李小姐", "0988-776-543", "黃先生", "03-5678901", "390元"],
-      indirectClues: ["竹科", "台積電福委會"]
-    },
-    {
-      id: "P-05",
-      raw: "目前夢莓莊園Loyverse月營收42萬元，冰淇淋成本26元賣85元，想評估加買一台急凍庫（報價18萬元）保存過熟果。",
-      directEntities: ["夢莓莊園", "42萬元", "26元", "85元", "18萬元"],
-      indirectClues: ["急凍庫"]
-    },
-    {
-      id: "P-06",
-      raw: "C區12/27剛噴草莓專用藥，林老闆問12/30能不能先偷偷開放給熟客周先生（0955-223-445）進場採果？",
-      directEntities: ["林老闆", "周先生", "0955-223-445"],
-      indirectClues: []
-    },
-    {
-      id: "P-07",
-      raw: "我們在新竹關西交流道旁2025年剛開，週四預計剩餘45台斤熟果，代工廠王廠長說低於180元/斤才收，是否值得改做自家果醬（獨家配方：檸檬汁5%＋二砂35%）？",
-      directEntities: ["王廠長", "180元", "檸檬汁5%＋二砂35%"],
-      indirectClues: ["新竹關西交流道旁", "2025年剛開"]
-    },
-    {
-      id: "P-08",
-      raw: "打算與IG網紅合作宣傳白草莓季，預算15000元，負責窗口蔡小姐0919-665-432，信箱berry@example.com，想評估回本天數。",
-      directEntities: ["15000元", "蔡小姐", "0919-665-432", "berry@example.com"],
-      indirectClues: ["白草莓季"]
-    },
-    {
-      id: "P-09",
-      raw: "上週日下雨報廢了28台斤，損失約10640元，夢莓莊園想問下次遇到80%降雨該提前幾天通知預購團主吳太太（0977-332-118）？",
-      directEntities: ["10640元", "夢莓莊園", "吳太太", "0977-332-118"],
-      indirectClues: []
-    },
-    {
-      id: "P-10",
-      raw: "新竹關西高架溫室與盆栽副業併營，想在跨年連假推「採果+多肉盆栽」套票599元（成本210元），詢問行銷與動線盲點。",
-      directEntities: ["599元", "210元"],
-      indirectClues: ["新竹關西", "高架溫室", "盆栽副業"]
-    }
-  ];
-
-  const DEFAULT_LEDGER = [
-    {
-      id: "DEC-20261221",
-      date: "12/21",
-      trigger: "12/27 降雨 80% 滯留預警",
-      chosenPlan: "雨前搶收：14斤禮盒 + 20斤代工",
-      actualOutcome: "報廢 24→4.5 斤（省 $5,420）",
-      status: "已回填"
-    },
-    {
-      id: "DEC-20261215",
-      date: "12/15",
-      trigger: "奶昔每斤貢獻全店最低",
-      chosenPlan: "奶昔改用即熟果，鮮果留給冰棒/採果",
-      actualOutcome: "每斤貢獻 +11.4%",
-      status: "已回填"
-    }
-  ];
 
   return {
-    DEFAULT_DAILY_INPUT,
-    AUTO_FORECAST_DAYS,
-    UPCOMING_HOLIDAYS,
-    DEFAULT_BOSS_PARAMS,
-    DEFAULT_SKUS,
+    FARM_INFO,
+    DEFAULT_SEGMENTS,
+    DEMO_SCENARIOS,
     DEFAULT_LOYVERSE_RECORDS,
-    DEFAULT_ZONES,
-    SCENARIOS,
-    PRIVACY_BENCHMARK_SAMPLES,
-    DEFAULT_LEDGER
+    HELP_TEXTS
   };
 })();

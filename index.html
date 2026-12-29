@@ -3,469 +3,420 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>莓煩惱 BerryGuard — 草莓熟果動態分配</title>
+  <title>莓煩惱 — A 草莓園雨前採收決策</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-container">
-    <!-- 頂部結構：桌機版 Chrome 風格等寬分頁列（區分開店前／開店後）＋ 品牌列 -->
+    <!-- 頂部：桌機 Chrome 分頁 ＋ 標題列（含「示範資料」標籤與右上角齒輪設定） -->
     <div class="top-shell">
-      <nav class="chrome-tab-bar" aria-label="主分頁" id="chrome-tab-bar">
-        <button class="chrome-tab active-tab" data-tab="overview">
-          <span class="tab-phase-tag">開店前</span>
-          <span class="ic-slot" data-icon="chart" data-size="16"></span>
-          <span>今日結論</span>
+      <nav class="chrome-tab-bar" aria-label="主分頁">
+        <button class="chrome-tab active-tab" data-tab="today">
+          <span class="ic-slot" data-icon="chart" data-size="16"></span><span>今日結論</span>
         </button>
-        <span class="tab-divider" aria-hidden="true"></span>
-        <button class="chrome-tab" data-tab="input6">
-          <span class="tab-phase-tag after">開店後</span>
-          <span class="ic-slot" data-icon="edit" data-size="16"></span>
-          <span>填入資訊</span>
+        <button class="chrome-tab" data-tab="input">
+          <span class="ic-slot" data-icon="edit" data-size="16"></span><span>填寫資料</span>
         </button>
-        <button class="chrome-tab" data-tab="weekly">
-          <span class="tab-phase-tag after">開店後</span>
-          <span class="ic-slot" data-icon="report" data-size="16"></span>
-          <span>週報分析</span>
+        <button class="chrome-tab" data-tab="trend">
+          <span class="ic-slot" data-icon="trend" data-size="16"></span><span>本週趨勢</span>
         </button>
         <button class="chrome-tab" data-tab="ai">
-          <span class="ic-slot" data-icon="shield" data-size="16"></span>
-          <span>AI 建議</span>
-          <span class="alert-pip" id="desk-todo-pip" style="display:none; position:static; margin-left:2px; min-width:20px; height:20px;">!</span>
-        </button>
-        <button class="chrome-tab" data-tab="validation">
-          <span class="ic-slot" data-icon="flask" data-size="16"></span>
-          <span>設定與驗證</span>
+          <span class="ic-slot" data-icon="shield" data-size="16"></span><span>AI 影子決策</span>
         </button>
       </nav>
 
       <header class="top-bar">
         <div class="brand-wrap">
           <div class="brand-badge" aria-hidden="true">
-            <svg width="26" height="26" viewBox="0 0 36 36">
+            <svg width="24" height="24" viewBox="0 0 36 36">
               <path d="M18 6 C11 6 7 12 8 20 C9 28 14 32 18 32 C22 32 27 28 28 20 C29 12 25 6 18 6 Z" fill="#fff4dc" stroke="#1b2854" stroke-width="2.5"/>
               <path d="M18 8 C12 8 9 13 10 20 C11 26 14 30 18 30 C22 30 25 26 26 20 C27 13 24 8 18 8 Z" fill="#ef5f50"/>
               <path d="M18 7 L13 3 L16 8 L18 2 L20 8 L23 3 Z" fill="#5fcf95" stroke="#1b2854" stroke-width="1.8" stroke-linejoin="round"/>
-              <circle cx="14.5" cy="18" r="1.6" fill="#33253f"/>
-              <circle cx="21.5" cy="18" r="1.6" fill="#33253f"/>
-              <path d="M15.5 22 Q18 24.5 20.5 22" fill="none" stroke="#33253f" stroke-width="2" stroke-linecap="round"/>
             </svg>
           </div>
           <div>
-            <div class="brand-name">莓煩惱</div>
-            <div class="brand-sub">開店前看結論 · 開店後填資訊與分析</div>
+            <div class="brand-name">A 草莓園</div>
+            <div class="brand-sub" id="top-date-label">12/30（三）</div>
           </div>
         </div>
 
-        <div class="top-actions">
-          <div class="phase-switch">
-            <button class="btn btn-mini" id="btn-phase-before">開店前</button>
-            <button class="btn btn-mini" id="btn-phase-after">開店後</button>
-          </div>
-          <button class="btn btn-mini" id="btn-theme-toggle" aria-label="切換深淺色"></button>
+        <div class="top-right">
+          <span class="pill pill-gold" id="badge-data-mode">示範資料</span>
+          <span class="pill pill-bad" id="badge-offline" style="display:none;">離線</span>
+          <button class="btn btn-mini" id="btn-open-settings" aria-label="設定">
+            <span class="ic-slot" data-icon="gear" data-size="18"></span><span>設定</span>
+          </button>
         </div>
       </header>
     </div>
 
-    <!-- 每頁頂部看板 -->
-    <section class="stage-card">
-      <div class="stage-bunting" aria-hidden="true">
-        <span class="flag"></span><span class="flag"></span><span class="flag"></span>
-        <span class="flag"></span><span class="flag"></span><span class="flag"></span>
-        <span class="flag"></span><span class="flag"></span><span class="flag"></span>
-      </div>
-      <div class="stage-body">
-        <div class="stage-board">
-          <div>
-            <div class="board-title" id="stage-title">開店前｜今日結論</div>
-            <div class="board-rules" id="stage-rule">載入中…</div>
-          </div>
-          <span class="pill pill-gold" id="stage-badge">開店前必看</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 1：Overview（待辦事項 ＋ 天氣 ＋ 總建議欄） ==================== -->
-    <section id="tab-overview" class="tab-panel active">
-      <!-- 1. 待辦事項 -->
+    <!-- ==================== 分頁一：今日結論 ==================== -->
+    <section id="tab-today" class="tab-panel active">
+      <!-- 1. 主卡：今天先採 XX 斤 ＋ 接受 / 修改 ＋ 傳到 LINE ＋ 條件顯示詢問團購 -->
       <div class="card">
         <div class="card-head">
-          <div class="card-title"><span class="ic-slot" data-icon="todo"></span><span>待辦事項</span></div>
-          <span class="pill pill-gold" id="overview-todo-count">剩 1 項</span>
+          <div class="card-title"><span>今日採收建議</span></div>
+          <button class="help-btn" data-help="main" aria-label="說明">？</button>
         </div>
-        <div id="overview-todo-list"></div>
-      </div>
-
-      <!-- 2. 天氣（7 日自動氣象與假期，唯讀不可拉動） -->
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title"><span class="ic-slot" data-icon="weatherPartly"></span><span>天氣與假期（系統自動查）</span></div>
-          <button class="btn btn-mini" id="btn-sync-weather"><span class="ic-slot" data-icon="sync"></span><span>更新氣象</span></button>
-        </div>
-        <div class="weather-strip" id="weather-strip"></div>
-      </div>
-
-      <!-- 3. 總建議欄（重大預警 ＋ 6 大開店輸出 ＋ 預約客與假期提醒） -->
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title"><span class="ic-slot" data-icon="bulb"></span><span>總建議欄（開店前決策與提醒）</span></div>
-          <span class="pill pill-good" id="overview-verdict-pill">即時計算</span>
-        </div>
-
-        <div class="critical-banner" id="critical-box" style="display:none; margin-bottom:14px;">
-          <div class="hazard-stripe"></div>
-          <div class="critical-inner">
-            <div class="critical-icon">!</div>
-            <div>
-              <div class="critical-title" id="critical-title"></div>
-              <div class="critical-desc" id="critical-desc"></div>
-            </div>
-          </div>
-          <div class="hazard-stripe"></div>
-        </div>
-
-        <!-- 6 大輸出：是否會不夠 / 總果量 / 已預定果量 / 現場可採量 / 奶昔杯數 / 當日價格 -->
-        <div class="grid-6-metrics" id="preopen-outputs"></div>
-
-        <!-- 預約客提醒（今日＋3 天）＆ 假期提醒 -->
-        <div class="grid-2" style="margin-top:14px;">
-          <div class="soft-block">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <strong style="display:flex; align-items:center; gap:6px;">
-                <span class="ic-slot" data-icon="users"></span><span>預約客人提醒（今日＋未來 3 天）</span>
-              </strong>
-              <span class="pill pill-gold">4 日</span>
-            </div>
-            <div id="booking-4day-list"></div>
-          </div>
-
-          <div class="soft-block">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <strong style="display:flex; align-items:center; gap:6px;">
-                <span class="ic-slot" data-icon="calendar"></span><span>接下來假期提醒（高人潮）</span>
-              </strong>
-              <span class="pill pill-bad">注意人潮</span>
-            </div>
-            <div id="holiday-reminder-list"></div>
-          </div>
-        </div>
-
-        <!-- 單頁唯一主按鈕 -->
-        <div style="margin-top:14px;">
-          <button class="btn btn-primary" id="btn-goto-input6" style="width:100%;">
-            <span class="ic-slot" data-icon="edit"></span><span>開店後去填入資訊</span>
+        <div class="hero-number tabular" id="hero-pick-text">今天先採 24.9 斤</div>
+        <div class="hero-actions">
+          <button class="btn btn-primary" id="btn-accept-pick" style="flex:1; min-width:120px;">接受</button>
+          <button class="btn btn-secondary" id="btn-modify-pick" style="min-width:100px;">修改</button>
+          <a class="btn btn-line" id="btn-line-share" target="_blank" rel="noopener noreferrer">
+            <span class="ic-slot" data-icon="lineShare" data-size="18"></span><span>傳到 LINE</span>
+          </a>
+          <button class="btn btn-secondary" id="btn-ask-groupbuy" style="display:none;">
+            <span class="ic-slot" data-icon="groupBuy" data-size="18"></span><span>詢問團購</span>
           </button>
         </div>
+        <div class="modify-box" id="modify-slider-box">
+          <div style="display:flex; justify-content:space-between; font-weight:900; font-size:15px;">
+            <span>調整採收量</span>
+            <span class="tabular" id="modify-val-label">24.9 斤</span>
+          </div>
+          <input class="modify-slider" type="range" id="modify-pick-slider" min="0" max="50" step="0.1" value="24.9" />
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-secondary" id="btn-confirm-modify" style="flex:1;">套用修改</button>
+            <button class="btn btn-mini" id="btn-cancel-modify">恢復建議</button>
+          </div>
+        </div>
+        <div class="card-note" id="hero-note">全園 10,000 株｜雨前熟果 49.3 斤</div>
       </div>
-    </section>
 
-    <!-- ==================== TAB 2：填入資訊（熟果處理區，可自行增減欄位） ==================== -->
-    <section id="tab-input6" class="tab-panel">
+      <!-- 2. 採收分配圖 -->
       <div class="card">
         <div class="card-head">
-          <div class="card-title"><span class="ic-slot" data-icon="edit"></span><span>熟果處理與今日資訊輸入（可自行增減欄位）</span></div>
-          <button class="btn btn-mini" id="btn-reset-fields">還原預設欄位</button>
+          <div class="card-title"><span>採收分配</span></div>
+          <button class="help-btn" data-help="alloc" aria-label="說明">？</button>
         </div>
-
-        <!-- 動態渲染可增減欄位網格 -->
-        <div class="grid-6-inputs" id="dynamic-fields-grid"></div>
-
-        <!-- 新增自訂欄位列 -->
-        <div class="add-field-bar">
-          <div>
-            <label for="new-field-label" style="font-size:13px; font-weight:900;">新增自訂欄位名稱</label>
-            <input class="field-input" id="new-field-label" type="text" placeholder="例如：草莓果醬加工、團購禮盒" style="font-size:15px; min-height:42px; margin-top:4px;" />
-          </div>
-          <div>
-            <label for="new-field-unit" style="font-size:13px; font-weight:900;">單位</label>
-            <input class="field-input" id="new-field-unit" type="text" value="台斤" style="font-size:15px; min-height:42px; margin-top:4px;" />
-          </div>
-          <div>
-            <label for="new-field-role" style="font-size:13px; font-weight:900;">歸類</label>
-            <select class="field-select" id="new-field-role" style="font-size:14px; min-height:42px; margin-top:4px;">
-              <option value="channel">熟果去化</option>
-              <option value="process">加工消耗</option>
-              <option value="waste">損耗報廢</option>
-              <option value="supply">額外收成</option>
-            </select>
-          </div>
-          <button class="btn btn-secondary" id="btn-add-field" style="min-height:42px;">
-            <span class="ic-slot" data-icon="plus"></span><span>新增欄位</span>
-          </button>
-        </div>
-
-        <!-- 單頁唯一主按鈕 -->
-        <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
-          <button class="btn btn-primary" id="btn-save-6" style="flex:1; min-width:200px;">
-            <span class="ic-slot" data-icon="check"></span><span>存檔並更新今日結論</span>
-          </button>
-        </div>
+        <div id="chart-alloc-bar"></div>
       </div>
 
+      <!-- 3. 降雨門檻圖 ＋ 4. 冷凍庫水位圖 -->
       <div class="grid-2">
         <div class="card">
           <div class="card-head">
-            <div class="card-title"><span class="ic-slot" data-icon="trophy"></span><span>Loyverse 每台斤草莓貢獻</span></div>
-            <div style="display:flex; gap:8px;">
-              <button class="btn btn-mini" id="btn-upload-csv"><span class="ic-slot" data-icon="upload"></span><span>匯入 CSV</span></button>
+            <div class="card-title"><span>降雨門檻</span></div>
+            <button class="help-btn" data-help="gauge" aria-label="說明">？</button>
+          </div>
+          <div id="chart-rain-gauge"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><span>冷凍庫水位</span></div>
+            <button class="help-btn" data-help="freezer" aria-label="說明">？</button>
+          </div>
+          <div id="chart-freezer-tank"></div>
+        </div>
+      </div>
+
+      <!-- 5. 採與不採比較圖 ＋ 6. 未來 3 天天氣 -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><span>採與不採比較</span></div>
+            <button class="help-btn" data-help="compare" aria-label="說明">？</button>
+          </div>
+          <div class="chart-wrap" style="height:195px;">
+            <canvas id="canvas-compare-waste"></canvas>
+          </div>
+          <div class="card-note">情境估算（依雨損模型推算）</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><span>未來 3 天天氣</span></div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button class="btn btn-mini" id="btn-sync-weather" style="min-height:34px; padding:0 10px;">
+                <span class="ic-slot" data-icon="sync" data-size="15"></span><span>更新</span>
+              </button>
+              <button class="help-btn" data-help="weather3" aria-label="說明">？</button>
+            </div>
+          </div>
+          <div class="weather3-grid" id="weather-3day-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁二：填寫資料 ==================== -->
+    <section id="tab-input" class="tab-panel">
+      <!-- 1 & 2. 樣本株計數（6 段、3 層）＋ 右側熟度分布圖 -->
+      <div class="sample-layout">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><span>樣本株計數</span></div>
+            <button class="help-btn" data-help="sample" aria-label="說明">？</button>
+          </div>
+          <div id="segments-container"></div>
+          <div class="card-note">3 層共 30 株｜裂果不計入全熟</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><span>熟度分布</span></div>
+            <button class="help-btn" data-help="ripeness" aria-label="說明">？</button>
+          </div>
+          <div class="chart-wrap" style="height:220px;">
+            <canvas id="canvas-ripeness"></canvas>
+          </div>
+          <div class="card-note" id="ripeness-note">全熟 6｜轉色 4｜白果 5</div>
+        </div>
+      </div>
+
+      <!-- 3. 今日回報 ＋ 4. 匯入 Loyverse CSV -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><span>今日回報</span></div>
+            <button class="help-btn" data-help="todayLog" aria-label="說明">？</button>
+          </div>
+          <div class="report-grid" id="today-log-steppers"></div>
+          <div style="margin-top:12px;">
+            <button class="btn btn-primary" id="btn-save-today-log" style="width:100%;">儲存今日回報</button>
+          </div>
+          <div class="card-note">儲存後同步更新「本週趨勢」</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><span>Loyverse 匯入</span></div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button class="btn btn-mini" id="btn-upload-csv">
+                <span class="ic-slot" data-icon="upload" data-size="16"></span><span>匯入 CSV</span>
+              </button>
               <input type="file" id="loyverse-file-input" accept=".csv,text/csv" style="display:none;" />
+              <button class="help-btn" data-help="loyverse" aria-label="說明">？</button>
             </div>
           </div>
-          <div class="chart-wrap" style="height:215px;">
-            <canvas id="chart-sku-contrib"></canvas>
+          <div class="chart-wrap" style="height:185px;">
+            <canvas id="canvas-loyverse-avg"></canvas>
           </div>
-          <div class="soft-block" style="margin-top:10px; font-size:14px; font-weight:700;" id="input6-quick-diag"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <div class="card-title"><span class="ic-slot" data-icon="stop"></span><span>團購超收攔截檢查</span></div>
-            <span class="pill pill-soft">防超收</span>
-          </div>
-          <div class="input-tile" style="margin-bottom:10px;">
-            <label for="order-check-day">出貨日期</label>
-            <select class="field-select" id="order-check-day" style="font-size:15px;"></select>
-          </div>
-          <div class="input-tile" style="margin-bottom:12px;">
-            <label for="order-check-qty">新接禮盒 <span class="unit-tag">台斤</span></label>
-            <input class="field-input tabular" type="number" id="order-check-qty" value="25" min="1" />
-          </div>
-          <button class="btn btn-secondary" id="btn-check-order" style="width:100%;">檢查會不會超收</button>
-          <div id="order-check-result" style="margin-top:10px;"></div>
+          <div class="card-note" id="loyverse-note">平日 7 斤｜假日 25 斤</div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== TAB 3：週報分析（全園區供需關係專區 ＋ 報廢／收益／分流） ==================== -->
-    <section id="tab-weekly" class="tab-panel">
-      <!-- 新增專區：全園區供需關係（客流 × 熟果供給 × 果子爛掉腐敗追蹤） -->
+    <!-- ==================== 分頁三：本週趨勢 ==================== -->
+    <section id="tab-trend" class="tab-panel">
+      <!-- 1. 7 日熟果與需求圖 -->
       <div class="card">
         <div class="card-head">
-          <div class="card-title"><span class="ic-slot" data-icon="report"></span><span>全園區供需關係總覽（熟果供給 × 客流 × 果子爛掉追蹤）</span></div>
-          <span class="pill pill-gold">7 日平衡表</span>
+          <div class="card-title"><span>7 日熟果與需求</span></div>
+          <button class="help-btn" data-help="trend7" aria-label="說明">？</button>
         </div>
-        <div class="sd-flow-grid" id="weekly-sd-cards"></div>
-        <div class="table-scroll">
-          <table id="table-supply-demand-detail"></table>
+        <div class="chart-wrap tall">
+          <canvas id="canvas-7day-trend"></canvas>
+        </div>
+        <div class="legend-row">
+          <span class="lg-item"><span class="lg-box" style="background:var(--c-green);"></span>預計熟果（斤）</span>
+          <span class="lg-item"><span class="lg-box" style="background:var(--c-red);"></span>採果需求（斤）</span>
+          <span class="lg-item"><span class="lg-box" style="background:rgba(59,134,224,0.35);"></span>雨量（毫米）</span>
         </div>
       </div>
 
-      <!-- 3 張經營分析卡（7 天預估報廢 / 動態分配收益 / 最賺品項） -->
-      <div class="grid-kpi" id="weekly-kpis"></div>
-
-      <!-- 7 日圖表＋本週分流結論表 -->
+      <!-- 2. 去化圖 ＋ 3. 估計與實際比較圖 -->
       <div class="grid-2">
         <div class="card">
           <div class="card-head">
-            <div class="card-title"><span class="ic-slot" data-icon="chart"></span><span>7 日熟果供需 × 降雨</span></div>
+            <div class="card-title"><span>熟果去化分布</span></div>
+            <button class="help-btn" data-help="donut" aria-label="說明">？</button>
           </div>
-          <div class="chart-wrap">
-            <canvas id="chart-supply-demand"></canvas>
-          </div>
-          <div class="legend-row">
-            <span class="lg-item"><span class="lg-box" style="background:var(--c-green);"></span>供給(平穩)</span>
-            <span class="lg-item"><span class="lg-box" style="background:var(--c-red);"></span>供給(滯留)</span>
-            <span class="lg-item"><span class="lg-box" style="background:var(--c-yellow);"></span>需求</span>
-            <span class="lg-item"><span class="lg-box" style="background:var(--c-blue);"></span>降雨%</span>
-          </div>
+          <div id="chart-disposition-donut"></div>
         </div>
 
         <div class="card">
           <div class="card-head">
-            <div class="card-title"><span class="ic-slot" data-icon="box"></span><span>本週分流結論（台斤）</span></div>
-            <span class="pill pill-bad"><span class="ic-slot" data-icon="lock" data-size="14"></span><span>C 區採收期鎖定</span></span>
+            <div class="card-title"><span>估計與實際比較</span></div>
+            <button class="help-btn" data-help="estActual" aria-label="說明">？</button>
           </div>
-          <div class="table-scroll">
-            <table id="table-summary-alloc"></table>
+          <div class="chart-wrap" style="height:210px;">
+            <canvas id="canvas-est-actual"></canvas>
+            <div class="empty-state" id="est-actual-empty">尚無紀錄</div>
           </div>
-          <div style="margin-top:14px;">
-            <button class="btn btn-primary" id="btn-goto-ai" style="width:100%;">
-              <span class="ic-slot" data-icon="shield"></span><span>前往 AI 建議與風險評估</span>
-            </button>
+          <div class="legend-row" id="est-actual-legend" style="display:none;">
+            <span class="lg-item"><span class="lg-box" style="background:var(--c-blue);"></span>估計（斤）</span>
+            <span class="lg-item"><span class="lg-box" style="background:var(--c-green);"></span>實際（斤）</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== TAB 4：AI 建議（可收合隱私檢查 ＋ 優缺點／風險／問題） ==================== -->
+    <!-- ==================== 分頁四：AI 影子決策 ==================== -->
     <section id="tab-ai" class="tab-panel">
+      <!-- 1. 目前建議 -->
       <div class="card">
         <div class="card-head">
-          <div class="card-title"><span class="ic-slot" data-icon="shield"></span><span>送出前隱私檢查（去識別化＋猜猜看）</span></div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <span class="pill pill-gold" id="privacy-status-pill">首次需確認</span>
-            <button class="btn btn-mini" id="btn-toggle-privacy-panel"></button>
-          </div>
+          <div class="card-title"><span>目前建議</span></div>
+          <span class="pill pill-gold" id="ai-mode-badge">離線示範</span>
         </div>
-
-        <!-- 收合時顯示的精簡綠燈條 -->
-        <div class="privacy-collapsed-bar" id="privacy-collapsed-bar" style="display:none;">
-          <span id="privacy-collapsed-text">隱私檢查已確認通過，目前無新增未審欄位</span>
-          <button class="btn btn-mini" id="btn-expand-privacy">展開檢視遮蔽內容</button>
-        </div>
-
-        <!-- 展開時顯示的完整去識別化對照與確認區 -->
-        <div id="privacy-expanded-body">
-          <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
-            <button class="btn btn-mini" id="btn-toggle-fuzz"></button>
-          </div>
-
-          <div class="grid-2" style="gap:12px;">
-            <div>
-              <div style="font-weight:900; font-size:14px; margin-bottom:6px;">原本資料（留在本機）</div>
-              <div class="privacy-box" id="pane-raw-context"></div>
-            </div>
-            <div>
-              <div style="font-weight:900; font-size:14px; margin-bottom:6px;">送出內容（藍＝遮蔽、紅＝線索）</div>
-              <div class="privacy-box" id="pane-masked-context"></div>
-            </div>
-          </div>
-
-          <div class="soft-block" id="traffic-light-box" style="margin-top:12px;"></div>
-
-          <label style="display:flex; align-items:center; gap:10px; margin-top:12px; font-weight:900; cursor:pointer;">
-            <input type="checkbox" id="chk-boss-approve" style="width:20px; height:20px;" />
-            我已檢視上述遮蔽結果，同意送出並記住此欄位組合（之後有新欄位才需再跳出確認）
-          </label>
-        </div>
-
-        <!-- 單頁唯一主按鈕 -->
-        <div style="margin-top:14px;">
-          <button class="btn btn-primary" id="btn-call-ai" style="width:100%;" disabled>
-            <span class="ic-slot" data-icon="bot"></span><span>產出 AI 建議（含優缺點、風險與可能問題）</span>
-          </button>
-        </div>
+        <div class="hero-number tabular" id="ai-pick-banner" style="margin-bottom:4px;">今天先採 24.9 斤</div>
+        <div class="card-note" id="ai-fallback-note" style="color:var(--bad);"></div>
       </div>
 
-      <!-- AI 建議結果：3 個方案（每案含優點／缺點／風險／可能遇到的問題）＋ 盲點處理單 -->
-      <div id="ai-result-section" style="display:none; flex-direction:column; gap:16px;">
-        <div class="card">
-          <div class="card-head">
-            <div class="card-title"><span class="ic-slot" data-icon="bulb"></span><span>AI 多方案建議（綠字＝本機已還原）</span></div>
-            <span class="pill pill-good" id="ai-model-tag">離線推演</span>
-          </div>
-          <div id="ai-fallback-banner" style="margin-bottom:10px;"></div>
-          <div class="option-grid" id="ai-options-grid"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <div class="card-title"><span class="ic-slot" data-icon="todo"></span><span>盲點處理單（勾完才能定案）</span></div>
-            <span class="pill pill-gold" id="blindspot-progress-tag">0 / 4</span>
-          </div>
-          <div id="blindspot-list"></div>
-          <button class="btn btn-secondary" id="btn-commit-decision" style="width:100%; margin-top:6px;">存進決策紀錄與待辦事項</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head"><div class="card-title"><span class="ic-slot" data-icon="ledger"></span><span>決策紀錄帳本</span></div></div>
-        <div class="table-scroll"><table id="table-decision-ledger"></table></div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 5：設定與驗證（多供應商 AI API 設定 ＋ 第六章回測） ==================== -->
-    <section id="tab-validation" class="tab-panel">
+      <!-- 2. 三角色卡片（財務／營運／行銷，點開顯示優缺點與風險） -->
       <div class="card">
         <div class="card-head">
-          <div class="card-title"><span class="ic-slot" data-icon="gear"></span><span>AI API 連線設定（支援多款雲端與地端模型）</span></div>
-          <span class="pill pill-good" id="cfg-active-pill">內建離線推演</span>
+          <div class="card-title"><span>三角色意見</span></div>
+          <button class="help-btn" data-help="aiRoles" aria-label="說明">？</button>
         </div>
+        <div class="role-grid" id="ai-roles-grid"></div>
+        <div class="card-note">點卡片看優點、缺點與風險</div>
+      </div>
 
+      <!-- 3. 風險三橫條（雨損、賣不完、人力） -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title"><span>三大風險</span></div>
+          <button class="help-btn" data-help="aiRisk" aria-label="說明">？</button>
+        </div>
+        <div id="ai-risk-bars"></div>
+      </div>
+
+      <!-- 4. 去識別化對照（園主勾選後才送出） -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title"><span>去識別化對照</span></div>
+          <button class="help-btn" data-help="aiDeid" aria-label="說明">？</button>
+        </div>
         <div class="grid-2" style="gap:12px;">
-          <div class="input-tile">
-            <label for="cfg-ai-provider">選擇 AI 供應商</label>
-            <select class="field-select" id="cfg-ai-provider" style="font-size:15px;">
-              <option value="simulation">內建離線推演（免 API Key，離線可用）</option>
-              <option value="gemini">Google Gemini API</option>
-              <option value="openai">OpenAI API（GPT-4o / GPT-4.1）</option>
-              <option value="claude">Anthropic Claude API</option>
-              <option value="custom_openai">OpenAI 相容 API（OpenRouter / Groq / DeepSeek / 自訂）</option>
-              <option value="ollama">本機 Ollama（地端 8B 開源模型，資料完全不出本機）</option>
-            </select>
+          <div>
+            <div style="font-weight:900; font-size:14px; margin-bottom:4px;">原文（本機）</div>
+            <div class="deid-box" id="deid-raw"></div>
           </div>
-
-          <div class="input-tile" id="cfg-model-wrap">
-            <label for="cfg-model-name">模型名稱（Model ID）</label>
-            <input class="field-input" type="text" id="cfg-model-name" style="font-size:15px;" placeholder="例如 gemini-2.5-flash" />
-          </div>
-
-          <div class="input-tile" id="cfg-key-wrap">
-            <label for="cfg-api-key">API Key（僅存於本機瀏覽器，絕不上傳）</label>
-            <input class="field-input" type="password" id="cfg-api-key" style="font-size:15px;" placeholder="填入對應供應商 API Key" />
-          </div>
-
-          <div class="input-tile" id="cfg-url-wrap" style="display:none;">
-            <label for="cfg-base-url">API Base URL / 本機端點</label>
-            <input class="field-input" type="text" id="cfg-base-url" style="font-size:15px;" placeholder="https://openrouter.ai/api/v1 或 http://localhost:11434" />
+          <div>
+            <div style="font-weight:900; font-size:14px; margin-bottom:4px;">遮蔽後（送出）</div>
+            <div class="deid-box" id="deid-masked"></div>
           </div>
         </div>
-
-        <div style="margin-top:14px;">
-          <button class="btn btn-primary" id="btn-save-ai-cfg" style="width:100%;">
-            <span class="ic-slot" data-icon="save"></span><span>儲存 AI 設定並重跑驗證</span>
+        <label style="display:flex; align-items:center; gap:10px; margin-top:12px; font-weight:900; cursor:pointer; font-size:15px;">
+          <input type="checkbox" id="chk-deid-confirm" style="width:20px; height:20px;" />
+          我已確認遮蔽內容，同意送出
+        </label>
+        <div style="margin-top:12px;">
+          <button class="btn btn-primary" id="btn-run-ai" style="width:100%;" disabled>
+            <span class="ic-slot" data-icon="bot" data-size="18"></span><span>送出取得角色意見</span>
           </button>
         </div>
       </div>
 
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-head">
-            <div class="card-title"><span class="ic-slot" data-icon="flask"></span><span>28 天產季回測</span></div>
-            <span class="pill pill-good">第六章數據</span>
-          </div>
-          <div id="backtest-results"></div>
+      <!-- 5. 最後兩按鈕：照建議執行 / 我要修改 ＋ 決策紀錄 -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title"><span>確認決策</span></div>
         </div>
-
-        <div class="card">
-          <div class="card-head">
-            <div class="card-title"><span class="ic-slot" data-icon="lock"></span><span>10 筆隱私壓測</span></div>
-            <span class="pill pill-good">殘留 0%</span>
-          </div>
-          <div id="privacy-test-results"></div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-secondary" id="btn-exec-suggest" style="flex:1; min-width:140px;">照建議執行</button>
+          <button class="btn btn-secondary" id="btn-exec-modify" style="flex:1; min-width:140px;">我要修改</button>
+        </div>
+        <div class="table-scroll" style="margin-top:12px;">
+          <table id="table-decision-log"></table>
         </div>
       </div>
     </section>
   </div>
 
-  <!-- 手機版「更多」抽屜選單 -->
-  <div class="more-backdrop" id="more-backdrop"></div>
-  <div class="more-sheet" id="more-sheet" aria-label="更多功能">
-    <div class="more-sheet-title">更多分頁與工具</div>
-    <button class="btn btn-secondary" data-tab="ai" style="width:100%; justify-content:flex-start;">
-      <span class="ic-slot" data-icon="shield"></span><span>AI 建議（隱私閘道與多方案評估）</span>
-    </button>
-    <button class="btn btn-secondary" data-tab="validation" style="width:100%; justify-content:flex-start;">
-      <span class="ic-slot" data-icon="flask"></span><span>設定與驗證（多款 AI API ＋ 回測）</span>
-    </button>
-    <button class="btn btn-secondary" id="btn-more-sync" style="width:100%; justify-content:flex-start;">
-      <span class="ic-slot" data-icon="sync"></span><span>同步新竹關西 7 日氣象</span>
-    </button>
-    <button class="btn btn-secondary" id="btn-more-theme" style="width:100%; justify-content:flex-start;">
-      <span class="ic-slot" data-icon="moon"></span><span>切換淺色／深色畫面</span>
-    </button>
-  </div>
-
-  <!-- 手機版底部固定導覽：優先顯示前三項 ＋ 最右側「更多（橫向三條線圖示）」 -->
+  <!-- 手機版底部固定 4 分頁 -->
   <nav class="mobile-nav" aria-label="手機選單">
-    <button class="m-nav-btn active" data-tab="overview">
-      <span class="ic-slot" data-icon="chart" data-size="20"></span><span>今日結論</span>
+    <button class="m-nav-btn active" data-tab="today">
+      <span class="ic-slot" data-icon="chart" data-size="18"></span><span>今日結論</span>
     </button>
-    <button class="m-nav-btn" data-tab="input6">
-      <span class="ic-slot" data-icon="edit" data-size="20"></span><span>填入資訊</span>
+    <button class="m-nav-btn" data-tab="input">
+      <span class="ic-slot" data-icon="edit" data-size="18"></span><span>填寫資料</span>
     </button>
-    <button class="m-nav-btn" data-tab="weekly">
-      <span class="ic-slot" data-icon="report" data-size="20"></span><span>週報分析</span>
+    <button class="m-nav-btn" data-tab="trend">
+      <span class="ic-slot" data-icon="trend" data-size="18"></span><span>本週趨勢</span>
     </button>
-    <button class="m-nav-btn" id="btn-mobile-more">
-      <span class="ic-slot" data-icon="more" data-size="20"></span><span>更多</span>
-      <span class="alert-pip" id="mob-todo-pip" style="display:none;">!</span>
+    <button class="m-nav-btn" data-tab="ai">
+      <span class="ic-slot" data-icon="shield" data-size="18"></span><span>AI 決策</span>
     </button>
   </nav>
 
+  <!-- 「？」說明彈窗 -->
+  <div class="modal-backdrop" id="help-modal">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="card" style="margin:0;">
+        <div class="card-head">
+          <div class="card-title" id="help-modal-title">說明</div>
+          <button class="btn btn-mini" id="btn-close-help">關閉</button>
+        </div>
+        <div id="help-modal-body" style="font-size:15px; line-height:1.65;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右上角齒輪「設定」彈窗 -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="modal-card">
+      <div class="card" style="margin:0;">
+        <div class="card-head">
+          <div class="card-title"><span>設定</span></div>
+          <button class="btn btn-mini" id="btn-close-settings">完成</button>
+        </div>
+
+        <!-- 1. 四個示範情境（截圖用） -->
+        <div style="font-weight:900; font-size:15px; margin-bottom:8px;">示範情境切換</div>
+        <div class="grid-2" style="gap:8px; margin-bottom:14px;" id="scenario-btns">
+          <button class="btn btn-secondary" data-scenario="A">A 週三，明天大雨</button>
+          <button class="btn btn-secondary" data-scenario="B">B 週五，週末雨 50%</button>
+          <button class="btn btn-secondary" data-scenario="C">C 週五，週末雨 80%</button>
+          <button class="btn btn-secondary" data-scenario="D">D 小雨</button>
+        </div>
+
+        <!-- 2. 深淺色切換 -->
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;" class="soft-block">
+          <strong style="font-size:15px;">畫面深淺色</strong>
+          <button class="btn btn-mini" id="btn-theme-toggle"></button>
+        </div>
+
+        <!-- 3. AI 供應商與 API Key -->
+        <div style="font-weight:900; font-size:15px; margin-bottom:8px;">AI 供應商</div>
+        <div class="grid-2" style="gap:10px; margin-bottom:14px;">
+          <div>
+            <label for="cfg-provider" style="font-size:14px; font-weight:900;">模式</label>
+            <select class="field-select" id="cfg-provider">
+              <option value="simulation">離線示範（免 Key）</option>
+              <option value="gemini">Google Gemini API</option>
+              <option value="openai">OpenAI API</option>
+              <option value="claude">Anthropic Claude API</option>
+              <option value="custom_openai">OpenAI 相容端點</option>
+              <option value="ollama">本機 Ollama</option>
+            </select>
+          </div>
+          <div id="cfg-model-box">
+            <label for="cfg-model" style="font-size:14px; font-weight:900;">模型名稱</label>
+            <input class="field-input" id="cfg-model" type="text" />
+          </div>
+          <div id="cfg-key-box">
+            <label for="cfg-key" style="font-size:14px; font-weight:900;">API Key</label>
+            <input class="field-input" id="cfg-key" type="password" placeholder="僅存於本機" />
+          </div>
+          <div id="cfg-url-box" style="display:none;">
+            <label for="cfg-url" style="font-size:14px; font-weight:900;">端點 URL</label>
+            <input class="field-input" id="cfg-url" type="text" />
+          </div>
+        </div>
+
+        <!-- 4. 模型參數（對應 BerryDecision.PARAMS ＋ 營業時間／降雨時數門檻） -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:15px;">模型與天氣參數</strong>
+          <button class="btn btn-mini" id="btn-reset-params">重設預設</button>
+        </div>
+        <div class="param-grid" id="params-editor-grid"></div>
+
+        <div style="margin-top:14px;">
+          <button class="btn btn-primary" id="btn-save-settings" style="width:100%;">儲存設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
+  <!-- 載入順序：decision.js 必須在 engine.js 之前 -->
   <script src="js/icons.js"></script>
   <script src="js/data.js"></script>
+  <script src="js/decision.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/ai_module.js"></script>
   <script src="js/charts.js"></script>
