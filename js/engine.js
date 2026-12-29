@@ -656,28 +656,28 @@ window.BerryEngine = (function () {
       priceReason
     };
 
-    // 產生精簡短句結論（供莓寶小夥伴與首頁顯示）
-    let buddyVerdict = "";
+    // 產生精簡短句結論（供頂部看板顯示）
+    let summaryLine = "";
     let criticalAlert = null;
 
     if (dangerDays.length > 0) {
       const dNames = dangerDays.map(d => `${d.date}(${d.dow})`).join("、");
       const flashSum = round1(dangerDays.reduce((s, d) => s + d.toBe.flashGift, 0));
       const facSum = round1(dangerDays.reduce((s, d) => s + d.toBe.factory, 0));
-      buddyVerdict = `今天開店前先看！總果量 ${totalFruitJin} 斤（${shortageLabel}），現場可採 ${walkinAvailableJin} 斤；但 ${dNames} 會下大雨，記得提前分流 ${flashSum} 斤禮盒＋${facSum} 斤給工廠！`;
+      summaryLine = `今日總果量 ${totalFruitJin} 斤（${shortageLabel}），現場可採 ${walkinAvailableJin} 斤；${dNames} 預報大雨，請提前分流 ${flashSum} 斤禮盒＋${facSum} 斤給工廠。`;
       criticalAlert = {
         title: `雨勢滯留警報：${dNames}（含元旦連假）降雨 80–85%`,
         desc: `明後天草莓照熟但人潮銳減！今天 15:00 前先通知工廠與開快閃禮盒，預計多保住 NT$ ${plan.summary.totalRevGain.toLocaleString()}。`
       };
     } else if (warnDays.length > 0) {
       const dNames = warnDays.map(d => `${d.date}(${d.dow})`).join("、");
-      buddyVerdict = `今天總果量 ${totalFruitJin} 斤（${shortageLabel}），${dNames} 連假會爆滿，先鎖定線上禮盒上限防超收！`;
+      summaryLine = `今日總果量 ${totalFruitJin} 斤（${shortageLabel}），${dNames} 連假人潮高，請先鎖定線上禮盒上限防超收。`;
       criticalAlert = {
         title: `連假防超收提醒：${dNames} 需求大於可採量`,
         desc: `C 區尚在安全採收期鎖定中，請依系統安全額度接單。`
       };
     } else {
-      buddyVerdict = `今天總果量 ${totalFruitJin} 斤，${shortageLabel}！建議採果價 $${todaySuggestedPrice}/斤，現場可採 ${walkinAvailableJin} 斤！`;
+      summaryLine = `今日總果量 ${totalFruitJin} 斤（${shortageLabel}），建議採果價 $${todaySuggestedPrice}/斤，現場可採 ${walkinAvailableJin} 斤。`;
     }
 
     // 奶昔與損耗即時健檢短句
@@ -710,7 +710,7 @@ window.BerryEngine = (function () {
       upcoming4DaysBookings,
       calibratedBoss,
       plan,
-      buddyVerdict,
+      summaryLine,
       criticalAlert
     };
   }

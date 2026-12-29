@@ -462,17 +462,11 @@ html, body {
 .flag:nth-child(3n) { border-top-color: var(--c-green); }
 
 .stage-body {
-  padding: 14px 14px 16px;
-  background: linear-gradient(
-    to bottom,
-    var(--stage-wall) 0%,
-    var(--stage-wall) 76%,
-    var(--stage-floor) 76%,
-    var(--stage-floor) 100%
-  );
+  padding: 12px 14px 14px;
+  background: var(--stage-wall);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 /* 中間板子（黑板／白板） */
@@ -501,77 +495,6 @@ html, body {
   font-size: 14px;
   opacity: 0.94;
   margin-top: 3px;
-}
-
-/* 左下夥伴＋對話框 */
-.buddy-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 14px;
-}
-
-.buddy-avatar {
-  width: 78px;
-  height: 82px;
-  flex-shrink: 0;
-  animation: buddyBob 3.2s ease-in-out infinite;
-}
-
-@keyframes buddyBob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
-}
-
-.speech-bubble {
-  flex: 1;
-  background: var(--card);
-  color: var(--ink);
-  border-radius: var(--radius);
-  box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--line);
-  padding: 12px 14px;
-  position: relative;
-}
-
-.speech-bubble::before {
-  content: "";
-  position: absolute;
-  left: -10px;
-  bottom: 18px;
-  width: 0;
-  height: 0;
-  border-top: 8px solid transparent;
-  border-bottom: 8px solid transparent;
-  border-right: 10px solid var(--line);
-}
-
-.speech-bubble::after {
-  content: "";
-  position: absolute;
-  left: -7px;
-  bottom: 20px;
-  width: 0;
-  height: 0;
-  border-top: 6px solid transparent;
-  border-bottom: 6px solid transparent;
-  border-right: 8px solid var(--card);
-}
-
-.speech-name {
-  font-family: "Noto Sans TC", sans-serif;
-  font-weight: 900;
-  font-size: 14px;
-  color: var(--deep);
-  margin-bottom: 2px;
-}
-
-.speech-text {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.speech-cta {
-  margin-top: 10px;
 }
 
 /* ===== 重大提示（規格 6.5：淺黃底＋上下深藍黃斜紋＋左邊黃底驚嘆號） ===== */
@@ -634,7 +557,7 @@ html, body {
 }
 
 /* ===== 卡片與內層小區塊（框只有一層！內部小塊用底色區分、圓角 6px、不套框） ===== */
-.card, .kpi-card, .stage-card, .speech-bubble, .critical-inner > div, .stage-board > div {
+.card, .kpi-card, .stage-card, .critical-inner > div, .stage-board > div {
   min-width: 0;
 }
 
@@ -1155,7 +1078,6 @@ tr.row-good td { background: var(--goodbg); }
 
 /* 減少動態效果（規格 10 & 13） */
 @media (prefers-reduced-motion: reduce) {
-  .buddy-avatar { animation: none; }
   .btn, .toast { transition: none; }
 }
 

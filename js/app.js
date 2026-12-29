@@ -146,12 +146,22 @@
   // ==================== 主渲染 ====================
   function renderAll() {
     const { loyverseStats, evalRes } = getComputed();
-    const { todaySummary, buddyVerdict } = evalRes;
+    const { todaySummary, summaryLine } = evalRes;
 
     const meta = STAGE_META[state.activeTab];
     document.getElementById("stage-title").textContent = meta.title;
-    document.getElementById("stage-rule").textContent = meta.rule;
     document.getElementById("stage-badge").textContent = `${meta.badge} · ${state.weatherSource}`;
+
+    const ruleEl = document.getElementById("stage-rule");
+    if (state.activeTab === "overview") {
+      ruleEl.textContent = summaryLine;
+    } else if (state.activeTab === "input6") {
+      ruleEl.textContent = `${todaySummary.milkshakeNote} ${todaySummary.wasteNote}`;
+    } else if (state.activeTab === "weekly") {
+      ruleEl.textContent = `本週提前分流可省 ${evalRes.plan.summary.wasteReductionPct}% 報廢、增加收益 $${evalRes.plan.summary.totalRevGain.toLocaleString()}。`;
+    } else {
+      ruleEl.textContent = meta.rule;
+    }
 
     // 頂部「開店前／開店後」快速切換高亮
     const isBefore = meta.phase === "before";
@@ -160,19 +170,6 @@
     if (bBefore && bAfter) {
       bBefore.classList.toggle("active-tab", isBefore);
       bAfter.classList.toggle("active-tab", !isBefore);
-    }
-
-    const speechEl = document.getElementById("buddy-speech");
-    if (state.activeTab === "overview") {
-      speechEl.textContent = buddyVerdict;
-    } else if (state.activeTab === "input6") {
-      speechEl.textContent = `${todaySummary.milkshakeNote} ${todaySummary.wasteNote}`;
-    } else if (state.activeTab === "weekly") {
-      speechEl.textContent = `這週提前分流可省 ${evalRes.plan.summary.wasteReductionPct}% 報廢、多賺 $${evalRes.plan.summary.totalRevGain.toLocaleString()}，記得把熟果優先做高貢獻冰品！`;
-    } else if (state.activeTab === "ai") {
-      speechEl.textContent = "左邊是原資料、右邊是遮蔽後！先按「模糊化線索」變綠燈，再安心送出問 AI。";
-    } else {
-      speechEl.textContent = "這裡幫你跑好 28 天回測與 10 筆隱私壓測，直接截圖就能放進計劃書第六章！";
     }
 
     // 待辦紅點
