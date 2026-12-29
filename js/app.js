@@ -195,18 +195,6 @@
     document.getElementById("modify-val-label").textContent = `${displayPick} 斤`;
     document.getElementById("modify-slider-box").classList.toggle("open", state.modifyOpen);
 
-    // LINE 分享連結（限 4 行：日期、先採幾斤、怎麼分配、明天雨量）
-    const tmrMm = (w.dailyRainMm && w.dailyRainMm[1] !== undefined) ? w.dailyRainMm[1] : w.rainMm;
-    const tmrProb = Math.round(((w.dailyRainProb && w.dailyRainProb[1] !== undefined) ? w.dailyRainProb[1] : w.rainProb) * 100);
-    const lineMsg = [
-      `${w.todayLabel || "今日"} A 草莓園`,
-      `今天先採：${displayPick} 斤`,
-      `分配：販售 ${result.toSell} 斤／冷凍 ${result.toFreeze} 斤`,
-      `明日雨量：${tmrMm} 毫米（${tmrProb}%）`
-    ].join("\n");
-    document.getElementById("btn-line-share").href =
-      `https://line.me/R/share?text=${encodeURIComponent(lineMsg)}`;
-
     // 條件顯示「詢問團購」
     document.getElementById("btn-ask-groupbuy").style.display = result.askGroupBuy ? "inline-flex" : "none";
 
@@ -694,7 +682,14 @@
     document.getElementById("btn-ask-groupbuy").addEventListener("click", () => {
       const { result } = computeAll();
       const msg = `A 草莓園雨前鮮採釋出，預計可提供約 ${result.toSell} 斤，請問團購是否需要？`;
-      window.open(`https://line.me/R/share?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).then(
+          () => showToast(`已複製團購詢問訊息（可釋出 ${result.toSell} 斤）`),
+          () => showToast(`建議聯繫團購窗口（可釋出 ${result.toSell} 斤）`)
+        );
+      } else {
+        showToast(`建議聯繫團購窗口（可釋出 ${result.toSell} 斤）`);
+      }
     });
     document.getElementById("btn-sync-weather").addEventListener("click", syncWeather);
 

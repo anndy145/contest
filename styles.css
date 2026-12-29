@@ -242,14 +242,6 @@ html, body {
   box-shadow: 0 0 0 2px var(--line), 0 3px 0 2px var(--line);
 }
 
-.btn-line {
-  min-height: 44px;
-  font-size: 15px;
-  background: var(--goodbg);
-  color: var(--good);
-  box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--line);
-}
-
 .btn:disabled {
   background: var(--field);
   color: var(--muted);

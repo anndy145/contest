@@ -13,7 +13,7 @@ window.BerryIcons = (function () {
     sync: `<path d="M20 11 A8 8 0 0 0 6.3 6.3 L4 8.5 M4 4 V8.5 H8.5" fill="none" ${S}/><path d="M4 13 A8 8 0 0 0 17.7 17.7 L20 15.5 M20 20 V15.5 H15.5" fill="none" ${S}/>`,
     upload: `<path d="M12 16 V5 M7.5 9.5 L12 5 L16.5 9.5" fill="none" ${S}/><path d="M4 17 V19 A2 2 0 0 0 6 21 H18 A2 2 0 0 0 20 19 V17" fill="none" ${S}/>`,
     camera: `<rect x="3" y="7" width="18" height="13" rx="2" fill="#eddfbd" ${S}/><path d="M8 7 L9.5 4.5 H14.5 L16 7" fill="#eddfbd" ${S}/><circle cx="12" cy="13.5" r="3.5" fill="#b9dafc" ${S}/>`,
-    lineShare: `<path d="M4 11 C4 6.8 7.8 4 12 4 C16.2 4 20 6.8 20 11 C20 14.8 16.8 17.5 12.6 17.9 L9 21 V17.5 C6 16.6 4 14.1 4 11 Z" fill="#5fcf95" ${S}/><path d="M8.5 11 H15.5 M12 8.2 V13.8" fill="none" stroke="#1b2854" stroke-width="2" stroke-linecap="round"/>`,
+    // 團購與操作圖示
     groupBuy: `<circle cx="9" cy="8.5" r="3.2" fill="#ffe08a" ${S}/><path d="M3.5 19 C3.5 15.5 6 13.8 9 13.8 C12 13.8 14.5 15.5 14.5 19 Z" fill="#4c9df0" ${S}/><circle cx="16.2" cy="9.5" r="2.5" fill="#ffb9ae" ${S}/><path d="M14.2 19 C14.6 16.5 16.2 15.2 18 15.2 C19.8 15.2 21 16.4 21 19 Z" fill="#5fcf95" ${S}/>`,
     check: `<circle cx="12" cy="12" r="9" fill="#5fcf95" ${S}/><path d="M8.5 12.2 L11 14.8 L16 9.5" fill="none" ${S}/>`,
     warn: `<path d="M12 3 L21.5 19.5 A1 1 0 0 1 20.6 21 H3.4 A1 1 0 0 1 2.5 19.5 Z" fill="#f7cf5f" ${S}/><line x1="12" y1="9.5" x2="12" y2="14" ${S}/><circle cx="12" cy="17.3" r="1.2" fill="#1b2854"/>`,
