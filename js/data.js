@@ -12,12 +12,18 @@ window.BerryData = (function () {
   // 6 個觀測段（3 層 × 2 段，每段 5 株、共 30 株）
   // 合計：全熟 6、轉色 4、白果 5、綠果 9、裂果 1（裂果不計入 ripe）
   const DEFAULT_SEGMENTS = [
-    { id: "wind1",  stratum: "迎風／排水邊緣", name: "迎風 1", ripe: 1, turning: 1, white: 1, green: 2, cracked: 1 },
-    { id: "wind2",  stratum: "迎風／排水邊緣", name: "迎風 2", ripe: 1, turning: 0, white: 1, green: 1, cracked: 0 },
-    { id: "sun1",   stratum: "日照充足",       name: "日照 1", ripe: 2, turning: 1, white: 1, green: 2, cracked: 0 },
-    { id: "sun2",   stratum: "日照充足",       name: "日照 2", ripe: 1, turning: 1, white: 1, green: 1, cracked: 0 },
-    { id: "shade1", stratum: "遮陰／品種差異", name: "遮陰 1", ripe: 0, turning: 1, white: 1, green: 2, cracked: 0 },
-    { id: "shade2", stratum: "遮陰／品種差異", name: "遮陰 2", ripe: 1, turning: 0, white: 0, green: 1, cracked: 0 }
+    { id: "wind1",  stratum: "低窪易積水", name: "低窪 1", ripe: 1, turning: 1, white: 1, green: 2, cracked: 1 },
+    { id: "wind2",  stratum: "低窪易積水", name: "低窪 2", ripe: 1, turning: 0, white: 1, green: 1, cracked: 0 },
+    { id: "sun1",   stratum: "日照充足",   name: "日照 1", ripe: 2, turning: 1, white: 1, green: 2, cracked: 0 },
+    { id: "sun2",   stratum: "日照充足",   name: "日照 2", ripe: 1, turning: 1, white: 1, green: 1, cracked: 0 },
+    { id: "shade1", stratum: "遮陰",       name: "遮陰 1", ripe: 0, turning: 1, white: 1, green: 2, cracked: 0 },
+    { id: "shade2", stratum: "遮陰",       name: "遮陰 2", ripe: 1, turning: 0, white: 0, green: 1, cracked: 0 }
+  ];
+
+  const ZONE_META = [
+    { key: "low",   shareKey: "shareLow",   label: "低窪易積水", segIds: ["wind1", "wind2"] },
+    { key: "sun",   shareKey: "shareSun",   label: "日照充足",   segIds: ["sun1", "sun2"] },
+    { key: "shade", shareKey: "shareShade", label: "遮陰",       segIds: ["shade1", "shade2"] }
   ];
 
   // 四組示範情境（共用值：rainDay: 1, freezerStock: 20）
@@ -126,6 +132,10 @@ window.BerryData = (function () {
       title: "今日採收建議怎麼算？",
       body: "依據 30 株抽樣熟果推算全園 10,000 株雨前熟果量，再依未來雨量、降雨機率、冷凍庫空間與人力上限，由決策模型算出今天建議先採的台斤數。點「修改」可用滑桿微調。"
     },
+    zoneOrder: {
+      title: "先採哪一區說明",
+      body: "初期三區使用相同雨損率，累積回填資料後再分別校正。"
+    },
     alloc: {
       title: "採收分配圖說明",
       body: "整條長度代表雨前樹上預估熟果總量（台斤），依模型拆分為「先採販售」、「先採冷凍」與「留在樹上」三段。"
@@ -148,7 +158,7 @@ window.BerryData = (function () {
     },
     sample: {
       title: "30 株分層抽樣法",
-      body: "全園 10,000 株分為 3 層（迎風／排水邊緣、日照充足、遮陰／品種差異），每層取 2 段、每段 5 株，共 30 株。裂果只做紀錄，不計入全熟果（ripe）。"
+      body: "全園 10,000 株分為 3 層（低窪易積水、日照充足、遮陰），每層取 2 段、每段 5 株，共 30 株。裂果只做紀錄，不計入全熟果（ripe）。"
     },
     ripeness: {
       title: "熟度分布圖",
@@ -191,6 +201,7 @@ window.BerryData = (function () {
   return {
     FARM_INFO,
     DEFAULT_SEGMENTS,
+    ZONE_META,
     DEMO_SCENARIOS,
     DEFAULT_LOYVERSE_RECORDS,
     HELP_TEXTS

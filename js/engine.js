@@ -10,8 +10,139 @@ window.BerryEngine = (function () {
     rainHourMm: 0.5
   };
 
+  const PLANTS_PER_SEG = 5;
+  const ZONE_DEFS = [
+    { key: "low",   shareKey: "shareLow",   label: "低窪易積水", segIds: ["wind1", "wind2"] },
+    { key: "sun",   shareKey: "shareSun",   label: "日照充足",   segIds: ["sun1", "sun2"] },
+    { key: "shade", shareKey: "shareShade", label: "遮陰",       segIds: ["shade1", "shade2"] }
+  ];
+
   function round1(x) {
     return Math.round(x * 10) / 10;
+  }
+
+  function cleanFloat(x) {
+    return Math.round(x * 1e9) / 1e9;
+  }
+
+  // 取得三區面積／株數占比（預設各 1/3；須皆 > 0 且合計為 1 ± 0.005）
+  function getZoneShares(paramOverrides) {
+    const po = paramOverrides || {};
+    const sLow = Number(po.shareLow);
+    const sSun = Number(po.shareSun);
+    const sShade = Number(po.shareShade);
+    if (
+      Number.isFinite(sLow) && Number.isFinite(sSun) && Number.isFinite(sShade) &&
+      sLow > 0 && sSun > 0 && sShade > 0 &&
+      Math.abs((sLow + sSun + sShade) - 1) <= 0.005
+    ) {
+      return { low: sLow, sun: sSun, shade: sShade };
+    }
+    return { low: 1 / 3, sun: 1 / 3, shade: 1 / 3 };
+  }
+
+  // 計算各區平均每株果數 f_h 與全園加權平均 f（加權邏輯放在 engine.js，不改 decision.js）
+  function computeZoneStats(segments, paramOverrides) {
+    const shares = getZoneShares(paramOverrides);
+    const segList = Array.isArray(segments) ? segments : [];
+    const byZone = ZONE_DEFS.map(def => {
+      const zSegs = segList.filter(s => def.segIds.includes(s.id));
+      const plants = Math.max(1, zSegs.length * PLANTS_PER_SEG);
+      const sumRipe = zSegs.reduce((a, s) => a + Math.max(0, Number(s.ripe) || 0), 0);
+      const sumTurning = zSegs.reduce((a, s) => a + Math.max(0, Number(s.turning) || 0), 0);
+      const sumWhite = zSegs.reduce((a, s) => a + Math.max(0, Number(s.white) || 0), 0);
+      return {
+        key: def.key,
+        label: def.label,
+        share: shares[def.key],
+        samplePlants: plants,
+        fRipe: sumRipe / plants,
+        fTurning: sumTurning / plants,
+        fWhite: sumWhite / plants
+      };
+    });
+
+    const fRipe = byZone.reduce((acc, z) => acc + z.share * z.fRipe, 0);
+    const fTurning = byZone.reduce((acc, z) => acc + z.share * z.fTurning, 0);
+    const fWhite = byZone.reduce((acc, z) => acc + z.share * z.fWhite, 0);
+
+    const sampleTotal = (window.BerryDecision && window.BerryDecision.PARAMS && window.BerryDecision.PARAMS.samplePlants) || 30;
+    return {
+      shares,
+      byZone,
+      weightedAvg: {
+        ripe: cleanFloat(fRipe),
+        turning: cleanFloat(fTurning),
+        white: cleanFloat(fWhite)
+      },
+      weightedCounts: {
+        ripe: cleanFloat(fRipe * sampleTotal),
+        turning: cleanFloat(fTurning * sampleTotal),
+        white: cleanFloat(fWhite * sampleTotal)
+      }
+    };
+  }
+
+  // 依預估雨損量 E_h 排序三區採收順序（相差 < 較大值 10% 時低窪易積水優先；未達大雨門檻不排序）
+  function rankZones(segments, weatherData, paramOverrides) {
+    const p = Object.assign({}, window.BerryDecision.PARAMS, paramOverrides || {});
+    const stats = computeZoneStats(segments, paramOverrides);
+    const rainHit = ((weatherData && Number(weatherData.rainMm)) || 0) >= p.rainMm;
+
+    const rawZones = stats.byZone.map(z => {
+      const ripeJinRaw = p.calib * p.plants * z.share * z.fRipe * p.berryG / 600;
+      const estLossRaw = ripeJinRaw * p.rainLoss;
+      return {
+        key: z.key,
+        label: z.label,
+        share: z.share,
+        fRipe: z.fRipe,
+        ripeJinRaw,
+        ripeJin: round1(ripeJinRaw),
+        estLossRaw,
+        estLoss: round1(estLossRaw)
+      };
+    });
+
+    const totalRipeRaw = rawZones.reduce((s, z) => s + z.ripeJinRaw, 0);
+    const totalLossRaw = rawZones.reduce((s, z) => s + z.estLossRaw, 0);
+
+    if (!rainHit) {
+      return {
+        rainHit: false,
+        message: "目前無須依雨損安排順序",
+        totalRipeJinRaw: totalRipeRaw,
+        totalRipeJin: round1(totalRipeRaw),
+        totalLossJin: 0,
+        zones: rawZones.map((z, idx) => Object.assign({}, z, { rank: idx + 1, lossPct: 0 }))
+      };
+    }
+
+    const baseOrder = { low: 0, sun: 1, shade: 2 };
+    const sorted = rawZones.slice().sort((a, b) => {
+      const maxE = Math.max(a.estLossRaw, b.estLossRaw);
+      const diff = Math.abs(a.estLossRaw - b.estLossRaw);
+      if (maxE > 0 && diff < maxE * 0.1) {
+        if (a.key === "low" && b.key !== "low") return -1;
+        if (b.key === "low" && a.key !== "low") return 1;
+      }
+      if (b.estLossRaw !== a.estLossRaw) return b.estLossRaw - a.estLossRaw;
+      return baseOrder[a.key] - baseOrder[b.key];
+    });
+
+    const maxLoss = sorted.reduce((m, z) => Math.max(m, z.estLossRaw), 0);
+    return {
+      rainHit: true,
+      message: "",
+      totalRipeJinRaw: totalRipeRaw,
+      totalRipeJin: round1(totalRipeRaw),
+      totalLossJin: round1(totalLossRaw),
+      zones: sorted.map((z, idx) => Object.assign({}, z, {
+        rank: idx + 1,
+        lossPct: totalLossRaw > 0 ? Math.round((z.estLossRaw / totalLossRaw) * 100) : 0,
+        barPct: maxLoss > 0 ? Math.round((z.estLossRaw / maxLoss) * 100) : 0
+      }))
+    };
   }
 
   // 彙總 6 個觀測段（裂果只記錄，不計入 ripe）
@@ -29,13 +160,14 @@ window.BerryEngine = (function () {
     );
   }
 
-  // 呼叫不可修改之 window.BerryDecision.decide
+  // 呼叫不可修改之 window.BerryDecision.decide（先依三區占比加權換算為 30 株等值果數）
   function runDecision(segments, weatherData, freezerStock, sellable, paramOverrides) {
     const counts = sumSegments(segments);
+    const zoneStats = computeZoneStats(segments, paramOverrides);
     const input = {
-      ripe: counts.ripe,
-      turning: counts.turning,
-      white: counts.white,
+      ripe: zoneStats.weightedCounts.ripe,
+      turning: zoneStats.weightedCounts.turning,
+      white: zoneStats.weightedCounts.white,
       temps: weatherData.temps,
       demand: weatherData.demand,
       rainDay: weatherData.rainDay,
@@ -47,17 +179,17 @@ window.BerryEngine = (function () {
       sellable: sellable
     };
     const result = window.BerryDecision.decide(input, paramOverrides);
-    return { counts, input, result };
+    return { counts, zoneStats, input, result };
   }
 
   // 推算 7 日預計熟果、採果需求與雨量毫米（供分頁三 7 日趨勢圖使用）
   function compute7DaySeries(segments, weatherData, paramOverrides) {
     const p = Object.assign({}, window.BerryDecision.PARAMS, paramOverrides || {});
-    const counts = sumSegments(segments);
+    const zoneStats = computeZoneStats(segments, paramOverrides);
     const k = p.calib * p.plants / p.samplePlants * p.berryG / 600;
-    const R = counts.ripe * k;
-    const T = counts.turning * k;
-    const W = counts.white * k;
+    const R = zoneStats.weightedCounts.ripe * k;
+    const T = zoneStats.weightedCounts.turning * k;
+    const W = zoneStats.weightedCounts.white * k;
     const clip = x => Math.max(0, Math.min(1, x));
 
     let cumHU = 0;
@@ -257,6 +389,9 @@ window.BerryEngine = (function () {
   return {
     OPEN_METEO_URL,
     DEFAULT_WEATHER_CFG,
+    getZoneShares,
+    computeZoneStats,
+    rankZones,
     sumSegments,
     runDecision,
     compute7DaySeries,

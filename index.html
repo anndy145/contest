@@ -59,6 +59,7 @@
           <button class="help-btn" data-help="main" aria-label="說明">？</button>
         </div>
         <div class="hero-number tabular" id="hero-pick-text">今天先採 24.9 斤</div>
+        <div class="card-note tabular" id="hero-rainday-note" style="display:none; color:var(--ink); margin-top:0; margin-bottom:10px;"></div>
         <div class="hero-actions">
           <button class="btn btn-primary" id="btn-accept-pick" style="flex:1; min-width:120px;">接受</button>
           <button class="btn btn-secondary" id="btn-modify-pick" style="min-width:100px;">修改</button>
@@ -78,6 +79,16 @@
           </div>
         </div>
         <div class="card-note" id="hero-note">全園 10,000 株｜雨前熟果 49.3 斤</div>
+      </div>
+
+      <!-- 1b. 先採哪一區（三區雨損優先順序） -->
+      <div class="card" id="card-zone-order">
+        <div class="card-head">
+          <div class="card-title"><span>先採哪一區</span></div>
+          <button class="help-btn" data-help="zoneOrder" aria-label="說明">？</button>
+        </div>
+        <div id="zone-rank-box"></div>
+        <div class="card-note">先採客人較不採的小果，再依此順序採收</div>
       </div>
 
       <!-- 2. 採收分配圖 -->
@@ -105,6 +116,9 @@
             <button class="help-btn" data-help="freezer" aria-label="說明">？</button>
           </div>
           <div id="chart-freezer-tank"></div>
+          <div id="freezer-processor-wrap" style="display:none; margin-top:10px; text-align:center;">
+            <span class="pill pill-gold" id="badge-freezer-processor">可提早聯絡代工廠</span>
+          </div>
         </div>
       </div>
 
@@ -457,8 +471,29 @@
           </div>
         </div>
 
-        <!-- 4. 模型參數（對應 BerryDecision.PARAMS ＋ 營業時間／降雨時數門檻） -->
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <!-- 4. 各區占比（三區合計須為 100%，容許誤差 0.5%，任一區不可為 0） -->
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+          <strong style="font-size:15px;">各區占比（%）</strong>
+          <span class="tabular card-note" id="zone-shares-sum" style="margin-top:0;">合計 100.0%</span>
+        </div>
+        <div class="zone-share-grid" id="zone-shares-grid">
+          <div class="param-tile">
+            <label for="pm-shareLow">低窪易積水(%)</label>
+            <input class="field-input tabular zone-share-inp" id="pm-shareLow" data-sharekey="shareLow" type="number" min="0.1" max="99.8" step="0.1" value="33.3" style="min-height:38px;" />
+          </div>
+          <div class="param-tile">
+            <label for="pm-shareSun">日照充足(%)</label>
+            <input class="field-input tabular zone-share-inp" id="pm-shareSun" data-sharekey="shareSun" type="number" min="0.1" max="99.8" step="0.1" value="33.3" style="min-height:38px;" />
+          </div>
+          <div class="param-tile">
+            <label for="pm-shareShade">遮陰(%)</label>
+            <input class="field-input tabular zone-share-inp" id="pm-shareShade" data-sharekey="shareShade" type="number" min="0.1" max="99.8" step="0.1" value="33.4" style="min-height:38px;" />
+          </div>
+        </div>
+        <div class="card-note" id="zone-shares-error" style="display:none; color:var(--bad); margin-top:6px; margin-bottom:10px;"></div>
+
+        <!-- 5. 模型參數（對應 BerryDecision.PARAMS ＋ 營業時間／降雨時數門檻） -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; margin-bottom:8px;">
           <strong style="font-size:15px;">模型與天氣參數</strong>
           <button class="btn btn-mini" id="btn-reset-params">重設預設</button>
         </div>

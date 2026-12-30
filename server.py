@@ -32,6 +32,14 @@ ALLOWED_JS_FILES = frozenset({
 })
 
 SEGMENT_NUM_KEYS = ("ripe", "turning", "white", "green", "cracked")
+SEGMENT_META_BY_ID = {
+    "wind1":  ("低窪易積水", "低窪 1"),
+    "wind2":  ("低窪易積水", "低窪 2"),
+    "sun1":   ("日照充足",   "日照 1"),
+    "sun2":   ("日照充足",   "日照 2"),
+    "shade1": ("遮陰",       "遮陰 1"),
+    "shade2": ("遮陰",       "遮陰 2"),
+}
 DAILY_LOG_NUM_KEYS = ("estPick", "actualPick", "freezeJin", "wasteJin")
 ALLOWED_IDEA_DECISIONS = frozenset({"採用", "修改", "放棄", "待決定"})
 MAX_IDEA_LOGS = 200
@@ -181,6 +189,31 @@ def migrate_legacy_dates(conn):
                 "UPDATE decisions SET date = ? WHERE id = ?",
                 (iso, row["id"]),
             )
+
+    # 依 id 將舊分區與段名更新為新名稱，保留原果數
+    seg_row = conn.execute(
+        "SELECT value FROM settings WHERE key = ?",
+        ("segments",),
+    ).fetchone()
+    if seg_row:
+        try:
+            segs = json.loads(seg_row["value"])
+        except (TypeError, ValueError):
+            segs = None
+        if isinstance(segs, list):
+            changed = False
+            for seg in segs:
+                if isinstance(seg, dict) and seg.get("id") in SEGMENT_META_BY_ID:
+                    new_stratum, new_name = SEGMENT_META_BY_ID[seg["id"]]
+                    if seg.get("stratum") != new_stratum or seg.get("name") != new_name:
+                        seg["stratum"] = new_stratum
+                        seg["name"] = new_name
+                        changed = True
+            if changed:
+                conn.execute(
+                    "UPDATE settings SET value = ? WHERE key = ?",
+                    (json.dumps(segs, ensure_ascii=False), "segments"),
+                )
 
 
 def init_db():

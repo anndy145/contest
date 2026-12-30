@@ -298,10 +298,29 @@
     }, 500);
   }
 
+  function normalizeSegments(list) {
+    const defaults = window.BerryData.DEFAULT_SEGMENTS;
+    const byId = new Map(defaults.map(d => [d.id, d]));
+    return list.map((seg, idx) => {
+      const def = (seg && byId.get(seg.id)) || defaults[idx];
+      if (!def) return seg;
+      return {
+        id: def.id,
+        stratum: def.stratum,
+        name: def.name,
+        ripe: Math.max(0, Number(seg && seg.ripe) || 0),
+        turning: Math.max(0, Number(seg && seg.turning) || 0),
+        white: Math.max(0, Number(seg && seg.white) || 0),
+        green: Math.max(0, Number(seg && seg.green) || 0),
+        cracked: Math.max(0, Number(seg && seg.cracked) || 0)
+      };
+    });
+  }
+
   function applyStateFields(p, includeAiConfig) {
     if (!p || typeof p !== "object") return;
     if (p.theme === "light" || p.theme === "dark") state.theme = p.theme;
-    if (Array.isArray(p.segments) && p.segments.length === 6) state.segments = p.segments;
+    if (Array.isArray(p.segments) && p.segments.length === 6) state.segments = normalizeSegments(p.segments);
     if (typeof p.freezerStock === "number") state.freezerStock = p.freezerStock;
     if (typeof p.sellable === "number") state.sellable = p.sellable;
     if (Array.isArray(p.actualLogs)) state.actualLogs = normalizeActualLogs(p.actualLogs);
@@ -427,12 +446,32 @@
   }
 
   // ==================== 分頁一：今日結論 ====================
+  function updateHeroPickDisplay(displayPick) {
+    const rainDay = Math.max(1, Math.round(Number(state.weatherData && state.weatherData.rainDay) || 1));
+    const heroEl = document.getElementById("hero-pick-text");
+    const rainDayNote = document.getElementById("hero-rainday-note");
+    if (rainDay > 1) {
+      const avgPerDay = Math.round((displayPick / rainDay) * 10) / 10;
+      heroEl.textContent = `雨前共採 ${displayPick} 斤`;
+      if (rainDayNote) {
+        rainDayNote.textContent = `距離下雨還有 ${rainDay} 天，平均每天約 ${avgPerDay} 斤`;
+        rainDayNote.style.display = "block";
+      }
+    } else {
+      heroEl.textContent = `今天先採 ${displayPick} 斤`;
+      if (rainDayNote) {
+        rainDayNote.textContent = "";
+        rainDayNote.style.display = "none";
+      }
+    }
+  }
+
   function renderToday(ctx) {
     const { result, params, displayPick } = ctx;
     const w = state.weatherData;
 
     // 1. 主卡
-    document.getElementById("hero-pick-text").textContent = `今天先採 ${displayPick} 斤`;
+    updateHeroPickDisplay(displayPick);
     document.getElementById("hero-note").textContent =
       `全園 ${params.plants.toLocaleString()} 株｜雨前熟果 ${result.beforeRain} 斤`;
 
@@ -446,6 +485,32 @@
     // 條件顯示「詢問團購」
     document.getElementById("btn-ask-groupbuy").style.display = result.askGroupBuy ? "inline-flex" : "none";
 
+    // 1b. 先採哪一區（三區雨損優先順序）
+    const zoneRankBox = document.getElementById("zone-rank-box");
+    if (zoneRankBox) {
+      const ranked = window.BerryEngine.rankZones(state.segments, w, state.paramOverrides);
+      if (!ranked.rainHit) {
+        zoneRankBox.innerHTML = `<div class="zone-rank-empty">${esc(ranked.message)}</div>`;
+      } else {
+        zoneRankBox.innerHTML = `
+          <div class="zone-rank-grid">
+            ${ranked.zones.map(z => `
+              <div class="zone-rank-tile ${z.rank === 1 ? "is-first" : ""}" data-zone-key="${esc(z.key)}">
+                <div class="zone-rank-top">
+                  <span class="pill ${z.rank === 1 ? "pill-bad" : (z.rank === 2 ? "pill-gold" : "pill-soft")}">第 ${z.rank} 順位</span>
+                  <span class="zone-rank-loss tabular">雨損 ${z.estLoss} 斤</span>
+                </div>
+                <div class="zone-rank-name">${esc(z.label)}</div>
+                <div class="zone-rank-bar-track">
+                  <div class="zone-rank-bar-fill" style="width:${Math.max(z.estLoss > 0 ? 6 : 0, z.barPct)}%; background:${z.rank === 1 ? "var(--c-red)" : (z.rank === 2 ? "var(--c-yellow)" : "var(--c-blue)")};"></div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+    }
+
     // 2. 採收分配圖（橫向堆疊）
     window.BerryCharts.renderAllocationStackedBar(document.getElementById("chart-alloc-bar"), result);
 
@@ -457,13 +522,19 @@
       result.threshold
     );
 
-    // 4. 冷凍庫水位圖
+    // 4. 冷凍庫水位圖 ＋ 使用量達 70% 提示標籤
     window.BerryCharts.renderFreezerTank(
       document.getElementById("chart-freezer-tank"),
       state.freezerStock,
       result.toFreeze,
       params.freezerCap
     );
+    const procWrap = document.getElementById("freezer-processor-wrap");
+    if (procWrap) {
+      const afterFreeze = state.freezerStock + result.toFreeze;
+      const usageRatio = afterFreeze / Math.max(1, params.freezerCap);
+      procWrap.style.display = usageRatio >= 0.7 ? "block" : "none";
+    }
 
     // 5. 採與不採比較圖
     requestAnimationFrame(() => {
@@ -501,7 +572,7 @@
     const { counts } = ctx;
 
     // 1. 6 個觀測段（分 3 層，每層 2 段）
-    const strata = ["迎風／排水邊緣", "日照充足", "遮陰／品種差異"];
+    const strata = ["低窪易積水", "日照充足", "遮陰"];
     const segBox = document.getElementById("segments-container");
     segBox.innerHTML = strata.map(st => {
       const segs = state.segments.filter(s => s.stratum === st);
@@ -888,6 +959,32 @@
     else if (provider === "ollama") { m.value = c.ollamaModel; u.value = c.ollamaUrl; }
   }
 
+  function updateZoneShareSumUI() {
+    const lowEl = document.getElementById("pm-shareLow");
+    const sunEl = document.getElementById("pm-shareSun");
+    const shadeEl = document.getElementById("pm-shareShade");
+    const sumEl = document.getElementById("zone-shares-sum");
+    const errEl = document.getElementById("zone-shares-error");
+    if (!lowEl || !sunEl || !shadeEl || !sumEl) return;
+
+    const a = parseFloat(lowEl.value);
+    const b = parseFloat(sunEl.value);
+    const c = parseFloat(shadeEl.value);
+    if (isNaN(a) || isNaN(b) || isNaN(c)) {
+      sumEl.textContent = "合計 --%";
+      sumEl.style.color = "var(--bad)";
+      return;
+    }
+    const total = Math.round((a + b + c) * 10) / 10;
+    const valid = a > 0 && b > 0 && c > 0 && Math.abs(total - 100) <= 0.5;
+    sumEl.textContent = `合計 ${total.toFixed(1)}%`;
+    sumEl.style.color = valid ? "var(--good)" : "var(--bad)";
+    if (errEl && valid) {
+      errEl.style.display = "none";
+      errEl.textContent = "";
+    }
+  }
+
   function renderSettingsModal() {
     document.querySelectorAll("#scenario-btns [data-scenario]").forEach(btn => {
       btn.style.background = btn.dataset.scenario === state.scenarioId && state.isDemoData ? "var(--gold)" : "";
@@ -895,6 +992,27 @@
     });
     document.getElementById("cfg-provider").value = state.aiConfig.provider;
     syncProviderInputs(state.aiConfig.provider);
+
+    // 三區占比欄位（預設各 1/3 -> 畫面顯示 33.3 / 33.3 / 33.4）
+    const shares = window.BerryEngine.getZoneShares(state.paramOverrides);
+    const isDefaultEqual =
+      Math.abs(shares.low - 1 / 3) < 1e-4 &&
+      Math.abs(shares.sun - 1 / 3) < 1e-4 &&
+      Math.abs(shares.shade - 1 / 3) < 1e-4;
+    const lowEl = document.getElementById("pm-shareLow");
+    const sunEl = document.getElementById("pm-shareSun");
+    const shadeEl = document.getElementById("pm-shareShade");
+    const errEl = document.getElementById("zone-shares-error");
+    if (lowEl && sunEl && shadeEl) {
+      lowEl.value = isDefaultEqual ? "33.3" : String(Math.round(shares.low * 1000) / 10);
+      sunEl.value = isDefaultEqual ? "33.3" : String(Math.round(shares.sun * 1000) / 10);
+      shadeEl.value = isDefaultEqual ? "33.4" : String(Math.round(shares.shade * 1000) / 10);
+      if (errEl) {
+        errEl.style.display = "none";
+        errEl.textContent = "";
+      }
+      updateZoneShareSumUI();
+    }
 
     const p = getActiveParams();
     const grid = document.getElementById("params-editor-grid");
@@ -1066,7 +1184,31 @@
       showToast("已還原預設參數");
     });
 
+    document.querySelectorAll(".zone-share-inp").forEach(inp => {
+      inp.addEventListener("input", updateZoneShareSumUI);
+    });
+
     document.getElementById("btn-save-settings").addEventListener("click", () => {
+      // 先驗證三區占比（任一區不可為 0，合計須為 100% ± 0.5%，不符則提示且不儲存）
+      const lowPct = parseFloat(document.getElementById("pm-shareLow").value);
+      const sunPct = parseFloat(document.getElementById("pm-shareSun").value);
+      const shadePct = parseFloat(document.getElementById("pm-shareShade").value);
+      const errEl = document.getElementById("zone-shares-error");
+      if (isNaN(lowPct) || isNaN(sunPct) || isNaN(shadePct) || lowPct <= 0 || sunPct <= 0 || shadePct <= 0) {
+        const msg = "各區占比皆須大於 0%，不可為 0";
+        if (errEl) { errEl.textContent = msg; errEl.style.display = "block"; }
+        showToast(msg);
+        return;
+      }
+      const sumPct = Math.round((lowPct + sunPct + shadePct) * 10) / 10;
+      if (Math.abs(sumPct - 100) > 0.5) {
+        const msg = `三區占比合計須為 100%（目前 ${sumPct.toFixed(1)}%），尚未儲存`;
+        if (errEl) { errEl.textContent = msg; errEl.style.display = "block"; }
+        showToast(msg);
+        return;
+      }
+      if (errEl) { errEl.style.display = "none"; errEl.textContent = ""; }
+
       const p = document.getElementById("cfg-provider").value;
       const m = document.getElementById("cfg-model").value.trim();
       const k = document.getElementById("cfg-key").value.trim();
@@ -1077,6 +1219,21 @@
       else if (p === "claude") { state.aiConfig.claudeModel = m || "claude-sonnet-4-20250514"; state.aiConfig.claudeApiKey = k; }
       else if (p === "custom_openai") { state.aiConfig.customModel = m || "openai/gpt-4o-mini"; state.aiConfig.customApiKey = k; state.aiConfig.customBaseUrl = u || "https://openrouter.ai/api/v1"; }
       else if (p === "ollama") { state.aiConfig.ollamaModel = m || "llama3.1:8b"; state.aiConfig.ollamaUrl = u || "http://localhost:11434"; }
+
+      // 若維持 33.3 / 33.3 / 33.4 預設均分，存入精確 1/3
+      const keptDefaultEqual =
+        Math.abs(lowPct - 33.3) < 1e-6 &&
+        Math.abs(sunPct - 33.3) < 1e-6 &&
+        Math.abs(shadePct - 33.4) < 1e-6;
+      if (keptDefaultEqual) {
+        state.paramOverrides.shareLow = 1 / 3;
+        state.paramOverrides.shareSun = 1 / 3;
+        state.paramOverrides.shareShade = 1 / 3;
+      } else {
+        state.paramOverrides.shareLow = Math.round(lowPct * 100) / 10000;
+        state.paramOverrides.shareSun = Math.round(sunPct * 100) / 10000;
+        state.paramOverrides.shareShade = Math.round(shadePct * 100) / 10000;
+      }
 
       document.querySelectorAll("#params-editor-grid [data-pkey]").forEach(inp => {
         const key = inp.dataset.pkey;
@@ -1111,7 +1268,7 @@
       const v = Math.round(parseFloat(e.target.value) * 10) / 10;
       state.modifiedPick = v;
       document.getElementById("modify-val-label").textContent = `${v} 斤`;
-      document.getElementById("hero-pick-text").textContent = `今天先採 ${v} 斤`;
+      updateHeroPickDisplay(v);
     });
     document.getElementById("btn-confirm-modify").addEventListener("click", () => {
       state.modifyOpen = false;
