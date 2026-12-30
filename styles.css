@@ -723,6 +723,171 @@ html, body {
   font-weight: 900;
 }
 
+/* 新構想壓力測試 */
+.idea-input-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.idea-textarea {
+  min-height: 84px;
+  resize: vertical;
+  line-height: 1.5;
+  font-weight: 700;
+}
+
+.idea-char-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.idea-char-count {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--muted);
+}
+
+.idea-result-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 2px solid var(--line);
+}
+
+.idea-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.idea-flow {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.idea-stage {
+  background: var(--soft);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.idea-stage-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: "Noto Sans TC", sans-serif;
+  font-weight: 900;
+  font-size: 15px;
+}
+
+.idea-round1-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.idea-mini-card {
+  background: var(--card);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.idea-extra-note {
+  margin-top: 2px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--tint);
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.idea-dialog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.idea-dialog-item {
+  background: var(--card);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.idea-dialog-route {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+
+.idea-compare-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.idea-compare-box {
+  background: var(--card);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  font-size: 14px;
+  font-weight: 700;
+  word-break: break-word;
+  min-width: 0;
+}
+
+.idea-compare-box.is-revised {
+  background: var(--goodbg);
+}
+
+.idea-check-list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.idea-actions {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.idea-actions .btn {
+  flex: 1 1 140px;
+  min-height: 44px;
+  font-size: 15px;
+}
+
 /* 決策紀錄表 */
 .table-scroll { width: 100%; overflow-x: auto; }
 table { width: 100%; border-collapse: separate; border-spacing: 0 6px; font-size: 14px; }
@@ -848,6 +1013,8 @@ tr td:last-child { border-radius: 0 6px 6px 0; }
 @media (min-width: 640px) {
   .segment-grid { grid-template-columns: repeat(2, 1fr); }
   .role-grid { grid-template-columns: repeat(2, 1fr); }
+  .idea-round1-grid { grid-template-columns: repeat(2, 1fr); }
+  .idea-compare-grid { grid-template-columns: repeat(2, 1fr); }
   .param-grid { grid-template-columns: repeat(3, 1fr); }
 }
 

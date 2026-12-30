@@ -33,6 +33,8 @@ ALLOWED_JS_FILES = frozenset({
 
 SEGMENT_NUM_KEYS = ("ripe", "turning", "white", "green", "cracked")
 DAILY_LOG_NUM_KEYS = ("estPick", "actualPick", "freezeJin", "wasteJin")
+ALLOWED_IDEA_DECISIONS = frozenset({"採用", "修改", "放棄", "待決定"})
+MAX_IDEA_LOGS = 200
 
 ISO_DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 MD_DATE_RE = re.compile(r"^(\d{1,2})[/-](\d{1,2})")
@@ -114,6 +116,8 @@ def get_db_last_updated(conn):
         SELECT updated_at AS ts FROM daily_logs
         UNION ALL
         SELECT created_at AS ts FROM decisions
+        UNION ALL
+        SELECT updated_at AS ts FROM ideas
         """
     ).fetchall()
     best_dt = None
@@ -210,6 +214,20 @@ def init_db():
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS ideas (
+                id TEXT PRIMARY KEY,
+                date TEXT NOT NULL,
+                idea TEXT NOT NULL,
+                result TEXT NOT NULL,
+                mode TEXT NOT NULL,
+                decision TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
         migrate_legacy_dates(conn)
 
 
@@ -297,6 +315,33 @@ def validate_payload(payload):
             if "created_at" in item and not isinstance(item["created_at"], str):
                 return "decisionLogs.created_at 必須為字串"
 
+    if "ideaLogs" in payload:
+        ilogs = payload["ideaLogs"]
+        if not isinstance(ilogs, list):
+            return "ideaLogs 必須為陣列"
+        if len(ilogs) > MAX_IDEA_LOGS:
+            return f"ideaLogs 最多 {MAX_IDEA_LOGS} 筆"
+        for item in ilogs:
+            if not isinstance(item, dict):
+                return "ideaLogs 元素必須為物件"
+            if not isinstance(item.get("id"), str) or not item["id"].strip():
+                return "ideaLogs.id 必須為非空字串"
+            if not isinstance(item.get("date"), str) or not item["date"].strip():
+                return "ideaLogs.date 必須為非空字串"
+            idea_txt = item.get("idea")
+            if not isinstance(idea_txt, str) or not idea_txt.strip() or len(idea_txt.strip()) > 200 or len(idea_txt) > 200:
+                return "ideaLogs.idea 必須為 1～200 字字串"
+            if not isinstance(item.get("result"), dict):
+                return "ideaLogs.result 必須為物件"
+            if not isinstance(item.get("mode"), str) or not item["mode"].strip():
+                return "ideaLogs.mode 必須為非空字串"
+            if item.get("decision") not in ALLOWED_IDEA_DECISIONS:
+                return "ideaLogs.decision 必須為 採用、修改、放棄 或 待決定"
+            if "created_at" in item and not isinstance(item["created_at"], str):
+                return "ideaLogs.created_at 必須為字串"
+            if "updated_at" in item and not isinstance(item["updated_at"], str):
+                return "ideaLogs.updated_at 必須為字串"
+
     return None
 
 
@@ -340,13 +385,23 @@ def get_state():
         decision_rows = conn.execute(
             "SELECT id, date, action, pick, created_at FROM decisions ORDER BY id DESC"
         ).fetchall()
+        idea_rows = conn.execute(
+            """
+            SELECT id, date, idea, result, mode, decision, created_at, updated_at
+            FROM ideas
+            ORDER BY created_at DESC, updated_at DESC
+            LIMIT ?
+            """,
+            (MAX_IDEA_LOGS,),
+        ).fetchall()
         last_updated = get_db_last_updated(conn)
 
     result = {
-        "hasData": bool(setting_rows or daily_rows or decision_rows),
+        "hasData": bool(setting_rows or daily_rows or decision_rows or idea_rows),
         "lastUpdated": last_updated,
         "actualLogs": [],
         "decisionLogs": [],
+        "ideaLogs": [],
     }
 
     for row in setting_rows:
@@ -366,6 +421,22 @@ def get_state():
             "action": row["action"],
             "pick": row["pick"],
             "created_at": row["created_at"],
+        })
+
+    for row in idea_rows:
+        try:
+            parsed_res = json.loads(row["result"])
+        except (TypeError, ValueError):
+            parsed_res = {}
+        result["ideaLogs"].append({
+            "id": row["id"],
+            "date": row["date"],
+            "idea": row["idea"],
+            "result": parsed_res if isinstance(parsed_res, dict) else {},
+            "mode": row["mode"],
+            "decision": row["decision"],
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
         })
 
     resp = jsonify(result)
@@ -513,6 +584,32 @@ def put_state():
                         """,
                         (date_iso, action_val, pick_val, now),
                     )
+
+        # 4. ideas（以 id 做 upsert，同一筆不可重複；updated_at 納入樂觀鎖）
+        if "ideaLogs" in clean:
+            for item in clean["ideaLogs"]:
+                idea_id = item["id"].strip()
+                created_val = item.get("created_at")
+                created_clean = created_val.strip() if isinstance(created_val, str) and created_val.strip() else now
+                date_iso = normalize_iso_date(item["date"], created_clean)
+                idea_txt = item["idea"].strip()
+                result_json = json.dumps(item["result"], ensure_ascii=False)
+                mode_val = item["mode"].strip()
+                decision_val = item["decision"]
+                conn.execute(
+                    """
+                    INSERT INTO ideas (id, date, idea, result, mode, decision, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        date = excluded.date,
+                        idea = excluded.idea,
+                        result = excluded.result,
+                        mode = excluded.mode,
+                        decision = excluded.decision,
+                        updated_at = excluded.updated_at
+                    """,
+                    (idea_id, date_iso, idea_txt, result_json, mode_val, decision_val, created_clean, now),
+                )
 
         final_ts = get_db_last_updated(conn) or now
         conn.execute("COMMIT")

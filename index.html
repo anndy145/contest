@@ -310,6 +310,69 @@
           <table id="table-decision-log"></table>
         </div>
       </div>
+
+      <!-- 6. 新構想壓力測試 -->
+      <div class="card" id="card-idea-test">
+        <div class="card-head">
+          <div class="card-title"><span>新構想壓力測試</span></div>
+          <button class="btn btn-mini" id="btn-idea-sample" type="button">帶入範例</button>
+        </div>
+
+        <div class="idea-input-wrap">
+          <textarea
+            class="field-input idea-textarea"
+            id="idea-input"
+            maxlength="200"
+            rows="3"
+            placeholder="例：把 20 斤熟果做成草莓糖葫蘆"
+          ></textarea>
+          <div class="idea-char-row">
+            <span class="card-note" style="margin-top:0;">輸入新構想，由四角色進行三輪討論</span>
+            <span class="tabular idea-char-count" id="idea-char-left">剩餘 200 字</span>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;">
+          <div style="font-weight:900; font-size:14px; margin-bottom:4px;">去識別化預覽（實際送出內容）</div>
+          <div class="deid-box" id="idea-deid-preview"></div>
+        </div>
+
+        <label style="display:flex; align-items:center; gap:10px; margin-top:12px; font-weight:900; cursor:pointer; font-size:15px;">
+          <input type="checkbox" id="chk-idea-confirm" style="width:20px; height:20px; flex-shrink:0;" />
+          我已確認遮蔽內容，同意送出
+        </label>
+
+        <div style="margin-top:12px;">
+          <button class="btn btn-primary" id="btn-run-idea" type="button" style="width:100%;" disabled>
+            <span class="ic-slot" data-icon="bot" data-size="18"></span><span>開始壓力測試</span>
+          </button>
+        </div>
+
+        <!-- 結果區（送出前隱藏） -->
+        <div class="idea-result-box" id="idea-result-section" style="display:none;">
+          <div class="idea-result-head">
+            <span style="font-weight:900; font-size:16px;">討論結果</span>
+            <span class="pill pill-gold" id="idea-mode-badge">離線示範</span>
+          </div>
+          <div class="card-note" id="idea-fallback-note" style="color:var(--bad); margin-top:4px;"></div>
+
+          <div id="idea-flow-container" class="idea-flow"></div>
+
+          <div class="idea-actions" id="idea-action-btns">
+            <button class="btn btn-primary" id="btn-idea-adopt" type="button">採用修正方案</button>
+            <button class="btn btn-secondary" id="btn-idea-revise" type="button">我要修改</button>
+            <button class="btn btn-secondary" id="btn-idea-drop" type="button">放棄</button>
+          </div>
+        </div>
+
+        <!-- 最近 5 筆構想紀錄 -->
+        <div style="margin-top:16px;">
+          <div style="font-weight:900; font-size:15px; margin-bottom:6px;">最近 5 筆構想紀錄</div>
+          <div class="table-scroll">
+            <table id="table-idea-log"></table>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
 

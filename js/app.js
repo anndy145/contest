@@ -59,6 +59,11 @@
     todayReport: { pickJin: 0, freezeJin: 0, wasteJin: 0 },
     actualLogs: [],      // 僅存真實手動回報紀錄，預設空陣列（不補假數字）
     decisionLogs: [],
+    ideaLogs: [],
+    ideaDraft: "",
+    ideaResult: null,
+    currentIdeaId: null,
+    ideaLoading: false,
     loyverseRecords: clone(window.BerryData.DEFAULT_LOYVERSE_RECORDS),
     paramOverrides: {},
     weatherCfg: clone(window.BerryEngine.DEFAULT_WEATHER_CFG),
@@ -151,10 +156,45 @@
     return Array.from(byDate.values());
   }
 
+  const IDEA_SAMPLE_TEXT = "想把提前採收的 20 斤熟果做成草莓糖葫蘆，加速熟果去化。";
+  const ALLOWED_IDEA_DECISIONS = ["採用", "修改", "放棄", "待決定"];
+
+  function generateIdeaId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    return `idea-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+
   function normalizeDecisionLogs(list) {
     return list
       .filter(item => item && typeof item === "object")
       .map(item => Object.assign({}, item, { date: toIsoDate(item.date, state.weatherData) }));
+  }
+
+  function normalizeIdeaLogs(list) {
+    const seen = new Set();
+    const out = [];
+    list.forEach(item => {
+      if (!item || typeof item !== "object") return;
+      const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : generateIdeaId();
+      if (seen.has(id)) return;
+      const ideaTxt = typeof item.idea === "string" ? item.idea.trim().slice(0, 200) : "";
+      if (!ideaTxt) return;
+      seen.add(id);
+      const nowIso = new Date().toISOString();
+      out.push({
+        id,
+        date: toIsoDate(item.date, state.weatherData),
+        idea: ideaTxt,
+        result: item.result && typeof item.result === "object" && !Array.isArray(item.result) ? item.result : {},
+        mode: typeof item.mode === "string" && item.mode.trim() ? item.mode.trim() : "離線示範",
+        decision: ALLOWED_IDEA_DECISIONS.includes(item.decision) ? item.decision : "待決定",
+        created_at: typeof item.created_at === "string" && item.created_at ? item.created_at : nowIso,
+        updated_at: typeof item.updated_at === "string" && item.updated_at ? item.updated_at : nowIso
+      });
+    });
+    return out.slice(0, 200);
   }
 
   function canUseBackend() {
@@ -184,6 +224,7 @@
       sellable: state.sellable,
       actualLogs: state.actualLogs,
       decisionLogs: state.decisionLogs,
+      ideaLogs: state.ideaLogs,
       paramOverrides: state.paramOverrides,
       weatherCfg: state.weatherCfg
     };
@@ -198,6 +239,7 @@
         sellable: state.sellable,
         actualLogs: state.actualLogs,
         decisionLogs: state.decisionLogs,
+        ideaLogs: state.ideaLogs,
         paramOverrides: state.paramOverrides,
         weatherCfg: state.weatherCfg,
         aiConfig: state.aiConfig
@@ -264,6 +306,7 @@
     if (typeof p.sellable === "number") state.sellable = p.sellable;
     if (Array.isArray(p.actualLogs)) state.actualLogs = normalizeActualLogs(p.actualLogs);
     if (Array.isArray(p.decisionLogs)) state.decisionLogs = normalizeDecisionLogs(p.decisionLogs);
+    if (Array.isArray(p.ideaLogs)) state.ideaLogs = normalizeIdeaLogs(p.ideaLogs);
     if (p.paramOverrides && typeof p.paramOverrides === "object") state.paramOverrides = p.paramOverrides;
     if (p.weatherCfg && typeof p.weatherCfg === "object") state.weatherCfg = Object.assign({}, state.weatherCfg, p.weatherCfg);
     if (includeAiConfig && p.aiConfig && typeof p.aiConfig === "object") {
@@ -305,6 +348,7 @@
           if (scParam && window.BerryData.DEMO_SCENARIOS[scParam]) {
             if (Array.isArray(data.actualLogs)) state.actualLogs = normalizeActualLogs(data.actualLogs);
             if (Array.isArray(data.decisionLogs)) state.decisionLogs = normalizeDecisionLogs(data.decisionLogs);
+            if (Array.isArray(data.ideaLogs)) state.ideaLogs = normalizeIdeaLogs(data.ideaLogs);
             if (data.theme === "light" || data.theme === "dark") state.theme = data.theme;
           } else {
             applyStateFields(data, false);
@@ -653,6 +697,177 @@
         </tbody>
       `;
     }
+
+    // 6. 新構想壓力測試
+    renderIdeaSection(ctx);
+  }
+
+  function updateIdeaPreviewAndControls(ctx) {
+    const inputEl = document.getElementById("idea-input");
+    const leftEl = document.getElementById("idea-char-left");
+    const prevEl = document.getElementById("idea-deid-preview");
+    const chkEl = document.getElementById("chk-idea-confirm");
+    const runBtn = document.getElementById("btn-run-idea");
+    if (!inputEl || !leftEl || !prevEl || !chkEl || !runBtn) return;
+
+    const draft = state.ideaDraft;
+    leftEl.textContent = `剩餘 ${Math.max(0, 200 - draft.length)} 字`;
+
+    const maskedIdea = window.BerryAI.maskIdeaText(draft.trim());
+    const maskedContext = window.BerryAI.buildIdeaContext(
+      ctx.result,
+      state.weatherData,
+      state.freezerStock,
+      ctx.params
+    );
+    const fullPreview = window.BerryAI.buildIdeaPayloadText(maskedIdea, maskedContext);
+    prevEl.innerHTML = highlightMask(fullPreview);
+
+    runBtn.disabled = state.ideaLoading || !chkEl.checked || !draft.trim();
+  }
+
+  function renderIdeaSection(ctx) {
+    const inputEl = document.getElementById("idea-input");
+    if (inputEl && inputEl.value !== state.ideaDraft) {
+      inputEl.value = state.ideaDraft;
+    }
+    updateIdeaPreviewAndControls(ctx);
+
+    const resSec = document.getElementById("idea-result-section");
+    const flowEl = document.getElementById("idea-flow-container");
+    const badgeEl = document.getElementById("idea-mode-badge");
+    const fbEl = document.getElementById("idea-fallback-note");
+    const adoptBtn = document.getElementById("btn-idea-adopt");
+    if (resSec && flowEl && badgeEl && fbEl && adoptBtn) {
+      if (!state.ideaResult) {
+        resSec.style.display = "none";
+      } else {
+        resSec.style.display = "block";
+        const r = state.ideaResult;
+        badgeEl.textContent = r.isOfflineDemo ? "離線示範" : r.modelLabel;
+        badgeEl.className = `pill ${r.isOfflineDemo ? "pill-gold" : "pill-good"}`;
+        fbEl.textContent = r.fallbackNotice || "";
+
+        const iconMap = window.BerryAI.ROLE_ICON_MAP || {};
+        const stanceCls = st => (st === "支持" ? "pill-good" : (st === "反對" ? "pill-bad" : "pill-gold"));
+
+        if (r.modeType === "checklist") {
+          adoptBtn.style.display = "none";
+          const items = Array.isArray(r.checklist) ? r.checklist : [];
+          flowEl.innerHTML = `
+            <div class="idea-stage">
+              <div class="card-note" style="margin-top:0; color:var(--ink);">${esc(r.checklistNotice || "離線示範僅提供檢查清單，連接 AI 後才會針對構想分析")}</div>
+              <div class="idea-round1-grid">
+                ${items.map(it => `
+                  <div class="idea-mini-card">
+                    <div class="role-head">
+                      <span class="role-name" style="font-size:15px;">${ic(iconMap[it.role] || "roleOps", 20)}<span>${esc(it.role)}</span></span>
+                      <span class="pill pill-gold">待確認</span>
+                    </div>
+                    <div class="role-reason" style="font-size:14px;">${esc(it.question)}</div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          `;
+        } else {
+          adoptBtn.style.display = "inline-flex";
+          const r1 = Array.isArray(r.round1) ? r.round1 : [];
+          const r2 = Array.isArray(r.round2) ? r.round2 : [];
+          const r3 = r.round3 || {};
+          const checks = Array.isArray(r3.checks) ? r3.checks.slice(0, 3) : [];
+
+          flowEl.innerHTML = `
+            <div class="idea-stage">
+              <div class="idea-stage-head">
+                <span class="pill pill-soft">第一輪</span>
+                <span>提出立場</span>
+              </div>
+              <div class="idea-round1-grid">
+                ${r1.map(item => `
+                  <div class="idea-mini-card">
+                    <div class="role-head">
+                      <span class="role-name" style="font-size:15px;">${ic(iconMap[item.role] || "roleOps", 20)}<span>${esc(item.role)}</span></span>
+                      <span class="pill ${stanceCls(item.stance)}">${esc(item.stance)}</span>
+                    </div>
+                    <div class="role-reason" style="font-size:14px;">${esc(item.reason)}</div>
+                    ${item.extraNote ? `<div class="idea-extra-note tabular">${esc(item.extraNote)}</div>` : ""}
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+
+            <div class="idea-stage">
+              <div class="idea-stage-head">
+                <span class="pill pill-soft">第二輪</span>
+                <span>交叉質疑</span>
+              </div>
+              <div class="idea-dialog-list">
+                ${r2.map(d => `
+                  <div class="idea-dialog-item">
+                    <div class="idea-dialog-route">
+                      <span class="pill pill-soft">${esc(d.from)}</span>
+                      <span>→</span>
+                      <span class="pill pill-soft">${esc(d.to)}</span>
+                    </div>
+                    <div class="role-reason" style="font-size:14px;">${esc(d.text)}</div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+
+            <div class="idea-stage">
+              <div class="idea-stage-head">
+                <span class="pill pill-soft">第三輪</span>
+                <span>修正方案</span>
+              </div>
+              <div class="idea-compare-grid">
+                <div class="idea-compare-box">
+                  <div style="margin-bottom:4px;"><span class="pill pill-soft">原本</span></div>
+                  <div>${esc(r3.original || "")}</div>
+                </div>
+                <div class="idea-compare-box is-revised">
+                  <div style="margin-bottom:4px;"><span class="pill pill-good">修正後</span></div>
+                  <div>${esc(r3.revised || "")}</div>
+                </div>
+              </div>
+              ${checks.length ? `
+                <div>
+                  <div style="font-weight:900; font-size:14px; margin-bottom:6px;">執行前要確認的事</div>
+                  <ul class="idea-check-list">
+                    ${checks.map(c => `<li class="pill pill-gold">${esc(c)}</li>`).join("")}
+                  </ul>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }
+      }
+    }
+
+    // 最近 5 筆構想紀錄
+    const tbl = document.getElementById("table-idea-log");
+    if (!tbl) return;
+    const decPill = d => (d === "採用" ? "pill-good" : (d === "放棄" ? "pill-bad" : (d === "修改" ? "pill-gold" : "pill-soft")));
+    if (!state.ideaLogs.length) {
+      tbl.innerHTML = `<tbody><tr><td style="text-align:center; color:var(--muted);">尚無構想紀錄</td></tr></tbody>`;
+    } else {
+      tbl.innerHTML = `
+        <thead><tr><th>日期</th><th>構想</th><th>結果</th></tr></thead>
+        <tbody>
+          ${state.ideaLogs.slice(0, 5).map(it => {
+            const shortIdea = it.idea.length > 20 ? `${it.idea.slice(0, 20)}…` : it.idea;
+            return `
+              <tr>
+                <td class="tabular">${esc(formatDecisionDate(it.date))}</td>
+                <td>${esc(shortIdea)}</td>
+                <td><span class="pill ${decPill(it.decision)}">${esc(it.decision)}</span></td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      `;
+    }
   }
 
   // ==================== 設定視窗 ====================
@@ -985,6 +1200,118 @@
       state.modifyOpen = true;
       switchTab("today");
       showToast("請用滑桿調整今日採收量");
+    });
+
+    // 分頁四：新構想壓力測試
+    const ideaInput = document.getElementById("idea-input");
+    const ideaChk = document.getElementById("chk-idea-confirm");
+    const runIdeaBtn = document.getElementById("btn-run-idea");
+
+    function setIdeaDraft(text) {
+      state.ideaDraft = String(text || "").slice(0, 200);
+      if (ideaInput.value !== state.ideaDraft) ideaInput.value = state.ideaDraft;
+      ideaChk.checked = false;
+      updateIdeaPreviewAndControls(computeAll());
+    }
+
+    ideaInput.addEventListener("input", (e) => {
+      setIdeaDraft(e.target.value);
+    });
+
+    document.getElementById("btn-idea-sample").addEventListener("click", () => {
+      setIdeaDraft(IDEA_SAMPLE_TEXT);
+      showToast("已帶入糖葫蘆範例");
+    });
+
+    ideaChk.addEventListener("change", () => {
+      updateIdeaPreviewAndControls(computeAll());
+    });
+
+    runIdeaBtn.addEventListener("click", async () => {
+      if (state.ideaLoading) return;
+      const rawIdea = state.ideaDraft.trim();
+      if (!rawIdea || !ideaChk.checked) return;
+
+      state.ideaLoading = true;
+      runIdeaBtn.disabled = true;
+      runIdeaBtn.textContent = "處理中…";
+
+      try {
+        const ctx = computeAll();
+        const maskedIdea = window.BerryAI.maskIdeaText(rawIdea);
+        const maskedContext = window.BerryAI.buildIdeaContext(
+          ctx.result,
+          state.weatherData,
+          state.freezerStock,
+          ctx.params
+        );
+        const res = await window.BerryAI.callIdeaTest(
+          state.aiConfig,
+          maskedIdea,
+          maskedContext,
+          rawIdea,
+          ctx.params
+        );
+        state.ideaResult = res;
+
+        const nowIso = new Date().toISOString();
+        const ideaId = generateIdeaId();
+        state.currentIdeaId = ideaId;
+        state.ideaLogs.unshift({
+          id: ideaId,
+          date: getTodayIsoDate(),
+          idea: rawIdea,
+          result: res,
+          mode: res.isOfflineDemo ? "離線示範" : res.modelLabel,
+          decision: "待決定",
+          created_at: nowIso,
+          updated_at: nowIso
+        });
+        if (state.ideaLogs.length > 200) state.ideaLogs = state.ideaLogs.slice(0, 200);
+        saveState();
+        showToast(res.fallbackNotice || (res.isOfflineDemo ? "已完成離線示範壓力測試" : "已完成 AI 壓力測試"));
+      } finally {
+        state.ideaLoading = false;
+        runIdeaBtn.innerHTML = `${ic("bot", 18)}<span>開始壓力測試</span>`;
+        renderIdeaSection(computeAll());
+      }
+    });
+
+    function updateCurrentIdeaDecision(decisionLabel) {
+      if (!state.currentIdeaId) return false;
+      const entry = state.ideaLogs.find(x => x.id === state.currentIdeaId);
+      if (!entry) return false;
+      entry.decision = decisionLabel;
+      entry.updated_at = new Date().toISOString();
+      saveState();
+      return true;
+    }
+
+    document.getElementById("btn-idea-adopt").addEventListener("click", () => {
+      if (!state.ideaResult || state.ideaResult.modeType === "checklist") return;
+      updateCurrentIdeaDecision("採用");
+      renderIdeaSection(computeAll());
+      showToast("已採用修正方案並儲存紀錄");
+    });
+
+    document.getElementById("btn-idea-revise").addEventListener("click", () => {
+      if (!state.ideaResult) return;
+      updateCurrentIdeaDecision("修改");
+      const revisedText = state.ideaResult.round3 && state.ideaResult.round3.revised
+        ? state.ideaResult.round3.revised
+        : state.ideaDraft;
+      state.currentIdeaId = null;
+      setIdeaDraft(revisedText);
+      renderIdeaSection(computeAll());
+      ideaInput.focus();
+      showToast("已帶回修正方案，修改後可重新送出");
+    });
+
+    document.getElementById("btn-idea-drop").addEventListener("click", () => {
+      if (!state.ideaResult) return;
+      updateCurrentIdeaDecision("放棄");
+      renderIdeaSection(computeAll());
+      showToast("已標記為放棄並儲存紀錄");
     });
 
     window.addEventListener("resize", () => {
